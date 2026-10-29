@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
+import '../onboarding/onboarding_providers.dart';
 import 'user_info.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -87,14 +88,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         action: ref.read(sessionProvider.notifier).deleteAccount,
       );
 
+  Future<void> _endEnrollment(String enrollmentId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End your enrollment?'),
+        content: const Text('Use this when you graduate or change studies. You\'ll set up your studies again next.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End enrollment')),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(onboardingRepositoryProvider).endEnrollment(enrollmentId);
+      // Without an enrollment the router sends the user to onboarding.
+      await ref.read(sessionProvider.notifier).reload();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider).value;
 
     if (user == null) return const SizedBox.shrink();
 
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final privacy = user.privacy;
+    final enrollment = user.currentEnrollment;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -108,6 +136,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (user.email != null) ...[
+                      Card(
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                          leading: IconBadge(
+                            icon: Icons.alternate_email,
+                            background: scheme.primaryContainer,
+                            foreground: scheme.onPrimaryContainer,
+                            size: 32,
+                          ),
+                          title: const Text('Signed in as'),
+                          subtitle: Text(user.email!),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(20),
@@ -161,6 +205,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push('/profile/settings/blocked'),
                       ),
                     ),
+                    if (enrollment != null) ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                          leading: IconBadge(
+                            icon: Icons.school_outlined,
+                            background: AppColors.mintContainer,
+                            foreground: AppColors.onMintContainer,
+                            size: 32,
+                          ),
+                          title: const Text('End enrollment'),
+                          subtitle: Text('Graduated or switching studies at ${enrollment.university.name}?'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _endEnrollment(enrollment.id),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     OutlinedButton.icon(
                       onPressed: _leaving ? null : () => ref.read(sessionProvider.notifier).signOut(),

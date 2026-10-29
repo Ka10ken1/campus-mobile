@@ -1,3 +1,4 @@
+import 'package:campus_mobile/features/chat/icebreaker.dart';
 import 'package:campus_mobile/features/chat/models.dart';
 import 'package:campus_mobile/features/chat/time_format.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,23 @@ void main() {
     expect(conversation.unreadCount, 2);
     expect(conversation.lastActivity, conversation.lastMessage!.createdAt);
     expect(conversation.copyWith(unreadCount: 0).unreadCount, 0);
+  });
+
+  test('Starter messages lead with what the students share, and always offer a plain hi', () {
+    expect(
+      starterMessages(
+        displayName: 'Nino Kapanadze',
+        sharedInterests: ['Chess'],
+        sharedField: 'Computer Science',
+        sharedUniversity: 'TSU',
+      ),
+      [
+        'Hey! I saw you\'re into Chess too 😄',
+        'Hi! How are you finding Computer Science so far?',
+        'Hey Nino! Fellow TSU student here 👋',
+      ],
+    );
+    expect(starterMessages(displayName: 'Nino'), ['Hi Nino! 👋']);
   });
 
   test('Chat list times show the clock today, then Yesterday, then the date', () {

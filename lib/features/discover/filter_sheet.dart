@@ -17,7 +17,7 @@ class FilterSheet extends ConsumerStatefulWidget {
 }
 
 class _FilterSheetState extends ConsumerState<FilterSheet> {
-  late UniversityOption? _university = widget.initial.university;
+  late University? _university = widget.initial.university;
   late FieldOfStudy? _fieldOfStudy = widget.initial.fieldOfStudy;
   late DegreeLevel? _degreeLevel = widget.initial.degreeLevel;
   late final _interest = TextEditingController(text: widget.initial.interest);
@@ -33,12 +33,11 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
 
     Navigator.pop(
       context,
-      DiscoverFilters(
-        search: widget.initial.search,
-        university: _university,
-        fieldOfStudy: _fieldOfStudy,
-        degreeLevel: _degreeLevel,
-        interest: interest.isEmpty ? null : interest,
+      widget.initial.copyWith(
+        university: () => _university,
+        fieldOfStudy: () => _fieldOfStudy,
+        degreeLevel: () => _degreeLevel,
+        interest: () => interest.isEmpty ? null : interest,
       ),
     );
   }
@@ -48,8 +47,8 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final universities = ref.watch(universitiesProvider);
-    final fields = ref.watch(fieldsOfStudyProvider);
+    final universities = ref.watch(universitiesProvider).value;
+    final fields = ref.watch(fieldsOfStudyProvider).value;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
@@ -60,36 +59,34 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
           children: [
             Text('Filters', style: theme.textTheme.titleLarge),
             const SizedBox(height: 20),
-            DropdownButtonFormField<UniversityOption?>(
-              initialValue: _university,
+            // A dropdown's value must be one of its items, so the selection is only applied once the list
+            // has loaded; the key rebuilds the field at that point.
+            DropdownButtonFormField<University?>(
+              key: ValueKey('university-${universities != null}'),
+              initialValue: universities == null ? null : _university,
               isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'University',
-                prefixIcon: const Icon(Icons.school_outlined),
-                helperText: universities.hasError ? 'Couldn\'t load universities.' : null,
-              ),
+              decoration: const InputDecoration(labelText: 'University', prefixIcon: Icon(Icons.school_outlined)),
               items: [
                 const DropdownMenuItem(value: null, child: Text('Any university')),
-                for (final university in universities.value ?? <UniversityOption>[])
-                  DropdownMenuItem(value: university, child: Text('${university.name} · ${university.city}')),
+                for (final option in universities ?? <UniversityOption>[])
+                  DropdownMenuItem(
+                    value: University(id: option.id, name: option.name),
+                    child: Text('${option.name} · ${option.city}'),
+                  ),
               ],
-              onChanged: (value) => setState(() => _university = value),
+              onChanged: universities == null ? null : (value) => setState(() => _university = value),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<FieldOfStudy?>(
-              initialValue: _fieldOfStudy,
+              key: ValueKey('field-${fields != null}'),
+              initialValue: fields == null ? null : _fieldOfStudy,
               isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'Field of study',
-                prefixIcon: const Icon(Icons.menu_book_outlined),
-                helperText: fields.hasError ? 'Couldn\'t load fields of study.' : null,
-              ),
+              decoration: const InputDecoration(labelText: 'Field of study', prefixIcon: Icon(Icons.menu_book_outlined)),
               items: [
                 const DropdownMenuItem(value: null, child: Text('Any field')),
-                for (final field in fields.value ?? <FieldOfStudy>[])
-                  DropdownMenuItem(value: field, child: Text(field.name)),
+                for (final field in fields ?? <FieldOfStudy>[]) DropdownMenuItem(value: field, child: Text(field.name)),
               ],
-              onChanged: (value) => setState(() => _fieldOfStudy = value),
+              onChanged: fields == null ? null : (value) => setState(() => _fieldOfStudy = value),
             ),
             const SizedBox(height: 20),
             Text('Degree', style: theme.textTheme.labelLarge),

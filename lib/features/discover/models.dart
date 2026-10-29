@@ -41,7 +41,7 @@ class DiscoverFilters {
   const DiscoverFilters({this.search = '', this.university, this.fieldOfStudy, this.degreeLevel, this.interest});
 
   final String search;
-  final UniversityOption? university;
+  final University? university;
   final FieldOfStudy? fieldOfStudy;
   final DegreeLevel? degreeLevel;
   final String? interest;
@@ -49,12 +49,20 @@ class DiscoverFilters {
   int get activeCount =>
       [university, fieldOfStudy, degreeLevel, interest].where((filter) => filter != null).length;
 
-  DiscoverFilters withSearch(String search) => DiscoverFilters(
-        search: search,
-        university: university,
-        fieldOfStudy: fieldOfStudy,
-        degreeLevel: degreeLevel,
-        interest: interest,
+  /// Nullable filters are passed as functions so they can be cleared, e.g. `university: () => null`.
+  DiscoverFilters copyWith({
+    String? search,
+    University? Function()? university,
+    FieldOfStudy? Function()? fieldOfStudy,
+    DegreeLevel? Function()? degreeLevel,
+    String? Function()? interest,
+  }) =>
+      DiscoverFilters(
+        search: search ?? this.search,
+        university: university == null ? this.university : university(),
+        fieldOfStudy: fieldOfStudy == null ? this.fieldOfStudy : fieldOfStudy(),
+        degreeLevel: degreeLevel == null ? this.degreeLevel : degreeLevel(),
+        interest: interest == null ? this.interest : interest(),
       );
 
   Map<String, dynamic> toQuery() => {

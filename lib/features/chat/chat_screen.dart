@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
 import 'chat_providers.dart';
+import 'icebreaker.dart';
 import 'models.dart';
 import 'time_format.dart';
 
@@ -27,6 +28,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
   final _scroll = ScrollController();
   final _subscriptions = <StreamSubscription<Object?>>[];
   late final OpenConversation _openConversation;
@@ -37,7 +39,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   var _hasMore = true;
   var _loading = false;
   var _sending = false;
+  var _loadedOnce = false;
   String? _error;
+
+  // Scrolled away from the newest message, and how many arrived since.
+  var _awayFromLatest = false;
+  var _unseenNew = 0;
 
   @override
   void initState() {
@@ -66,13 +73,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final conversationId = widget.conversationId;
     Future.microtask(() => openConversation.close(conversationId));
     _input.dispose();
+    _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   void _onScroll() {
-    // The list is reversed, so older messages are at the max scroll extent.
+    // The list is reversed: offset 0 is the newest message, older ones are at the max scroll extent.
     if (_scroll.position.extentAfter < 300) _loadOlder();
+
+    final away = _scroll.offset > 400;
+
+    if (away != _awayFromLatest) {
+      setState(() {
+        _awayFromLatest = away;
+        if (!away) _unseenNew = 0;
+      });
+    }
+  }
+
+  void _jumpToLatest() {
+    _scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  }
+
+  void _useStarter(String text) {
+    _input.text = text;
+    _input.selection = TextSelection.collapsed(offset: text.length);
+    _inputFocus.requestFocus();
   }
 
   Future<void> _loadNewest() async {
@@ -85,6 +112,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _messages = _merge(page.items, _messages);
         // Only trust hasMore on first load; afterwards older pages are already loaded or loading.
         if (_messages.length == page.items.length) _hasMore = page.hasMore;
+        _loadedOnce = true;
         _error = null;
       });
 
@@ -120,9 +148,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void _onMessage(ChatMessage message) {
     if (message.conversationId != widget.conversationId) return;
 
-    setState(() => _messages = _merge([message], _messages));
+    final fromOther = message.senderId != ref.read(sessionProvider).value?.id;
 
-    if (message.senderId != ref.read(sessionProvider).value?.id) _markRead();
+    setState(() {
+      _messages = _merge([message], _messages);
+      if (fromOther && _awayFromLatest) _unseenNew++;
+    });
+
+    if (fromOther) _markRead();
   }
 
   void _markRead() {
@@ -189,18 +222,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Expanded(child: _buildMessages(myId)),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _buildMessages(myId, otherUser)),
+                  if (_awayFromLatest)
+                    Positioned(
+                      right: 16,
+                      bottom: 12,
+                      child: _JumpToLatest(unseen: _unseenNew, onPressed: _jumpToLatest),
+                    ),
+                ],
+              ),
+            ),
             if (otherUser?.isDeactivated ?? false)
               const _Notice(text: 'This account is deactivated. You can\'t reply.')
             else
-              _Composer(controller: _input, sending: _sending, onSend: _send),
+              _Composer(controller: _input, focusNode: _inputFocus, sending: _sending, onSend: _send),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMessages(String? myId) {
+  Widget _buildMessages(String? myId, ChatUser? otherUser) {
     if (_messages.isEmpty && _error != null) {
       return Center(
         child: Padding(
@@ -218,12 +263,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     if (_messages.isEmpty) {
-      return Center(
-        child: Text(
-          'Say hi 👋',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
-      );
+      if (!_loadedOnce || otherUser == null) return const Center(child: CircularProgressIndicator());
+
+      return Icebreaker(otherUser: otherUser, onStarter: _useStarter);
     }
 
     return ListView.builder(
@@ -336,9 +378,10 @@ class _DaySeparator extends StatelessWidget {
 }
 
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.sending, required this.onSend});
+  const _Composer({required this.controller, required this.focusNode, required this.sending, required this.onSend});
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final bool sending;
   final VoidCallback onSend;
 
@@ -352,6 +395,7 @@ class _Composer extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
+              focusNode: focusNode,
               minLines: 1,
               maxLines: 5,
               maxLength: 2000,
@@ -364,14 +408,44 @@ class _Composer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          IconButton.filled(
-            tooltip: 'Send',
-            onPressed: sending ? null : onSend,
-            icon: sending ? const ButtonSpinner() : const Icon(Icons.send_rounded),
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (context, value, _) {
+              final canSend = !sending && value.text.trim().isNotEmpty;
+
+              return IconButton.filled(
+                tooltip: 'Send',
+                onPressed: canSend ? onSend : null,
+                icon: sending ? const ButtonSpinner() : const Icon(Icons.send_rounded),
+              );
+            },
           ),
         ],
       ),
     );
+  }
+}
+
+class _JumpToLatest extends StatelessWidget {
+  const _JumpToLatest({required this.unseen, required this.onPressed});
+
+  final int unseen;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = FloatingActionButton.small(
+      heroTag: null,
+      tooltip: 'Jump to latest',
+      onPressed: onPressed,
+      backgroundColor: Colors.white,
+      foregroundColor: AppColors.iris,
+      child: const Icon(Icons.keyboard_arrow_down_rounded),
+    );
+
+    if (unseen == 0) return button;
+
+    return Badge(label: Text('$unseen'), backgroundColor: AppColors.coral, child: button);
   }
 }
 

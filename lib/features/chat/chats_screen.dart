@@ -9,63 +9,91 @@ import 'chat_providers.dart';
 import 'models.dart';
 import 'time_format.dart';
 
-class ChatsScreen extends ConsumerWidget {
+// Below this many chats a search field is more clutter than help.
+const _searchThreshold = 6;
+
+class ChatsScreen extends ConsumerStatefulWidget {
   const ChatsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+  ConsumerState<ChatsScreen> createState() => _ChatsScreenState();
+}
+
+class _ChatsScreenState extends ConsumerState<ChatsScreen> {
+  final _search = TextEditingController();
+  var _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final conversations = ref.watch(conversationsProvider);
     final myId = ref.watch(sessionProvider).value?.id;
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Highlight('Chats', style: theme.textTheme.headlineMedium),
-            ),
-            Expanded(
-              child: conversations.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(ApiException.from(e).message, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: () => ref.invalidate(conversationsProvider),
-                          child: const Text('Try again'),
-                        ),
-                      ],
-                    ),
-                  ),
+      appBar: AppBar(title: const Text('Chats')),
+      body: conversations.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(ApiException.from(e).message, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => ref.invalidate(conversationsProvider),
+                  child: const Text('Try again'),
                 ),
-                data: (items) => RefreshIndicator(
-                  onRefresh: () => ref.read(conversationsProvider.notifier).refresh(),
-                  child: items.isEmpty
-                      ? const _EmptyChats()
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 4),
-                          itemBuilder: (context, index) => _ConversationTile(
-                            conversation: items[index],
-                            myId: myId,
-                            onTap: () => context.push('/chats/${items[index].id}'),
+              ],
+            ),
+          ),
+        ),
+        data: (items) {
+          final query = _query.trim().toLowerCase();
+          final visible = query.isEmpty
+              ? items
+              : items.where((x) => x.otherUser.displayName.toLowerCase().contains(query)).toList();
+
+          return RefreshIndicator(
+            onRefresh: () => ref.read(conversationsProvider.notifier).refresh(),
+            child: items.isEmpty
+                ? const _EmptyChats()
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                    children: [
+                      if (items.length >= _searchThreshold)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                          child: TextField(
+                            controller: _search,
+                            decoration: const InputDecoration(
+                              hintText: 'Search chats',
+                              prefixIcon: Icon(Icons.search),
+                            ),
+                            onChanged: (value) => setState(() => _query = value),
                           ),
                         ),
-                ),
-              ),
-            ),
-          ],
-        ),
+                      if (visible.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Text('No chats match "$_query".', textAlign: TextAlign.center),
+                        ),
+                      for (final conversation in visible)
+                        _ConversationTile(
+                          conversation: conversation,
+                          myId: myId,
+                          onTap: () => context.push('/chats/${conversation.id}'),
+                        ),
+                    ],
+                  ),
+          );
+        },
       ),
     );
   }
@@ -97,7 +125,15 @@ class _ConversationTile extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       leading: Opacity(
         opacity: user.isDeactivated ? 0.5 : 1,
-        child: UserAvatar(name: user.displayName, url: user.avatarUrl, radius: 26),
+        // Unread chats get a ring so they stand out while scanning the list.
+        child: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: unread ? scheme.primary : Colors.transparent, width: 2.5),
+          ),
+          child: UserAvatar(name: user.displayName, url: user.avatarUrl, radius: 24),
+        ),
       ),
       title: Text(
         user.displayName,
@@ -105,6 +141,7 @@ class _ConversationTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.titleMedium?.copyWith(
           color: user.isDeactivated ? scheme.onSurfaceVariant : null,
+          fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
         ),
       ),
       subtitle: Text(
@@ -122,14 +159,14 @@ class _ConversationTile extends StatelessWidget {
         children: [
           Text(
             formatChatListTime(conversation.lastActivity),
-            style: theme.textTheme.labelSmall?.copyWith(color: unread ? scheme.primary : scheme.onSurfaceVariant),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: unread ? scheme.primary : scheme.onSurfaceVariant,
+              fontWeight: unread ? FontWeight.w800 : null,
+            ),
           ),
           const SizedBox(height: 6),
           if (unread)
-            Badge(
-              label: Text('${conversation.unreadCount}'),
-              backgroundColor: scheme.primary,
-            )
+            Badge(label: Text('${conversation.unreadCount}'), backgroundColor: scheme.primary)
           else
             const SizedBox(height: 16),
         ],

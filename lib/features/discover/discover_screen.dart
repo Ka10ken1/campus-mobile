@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../auth/session_controller.dart';
+import '../onboarding/models.dart';
 import 'discover_providers.dart';
 import 'filter_sheet.dart';
 import 'models.dart';
@@ -88,12 +91,14 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     }
   }
 
+  void _setFilters(DiscoverFilters filters) {
+    _filters = filters;
+    _reload();
+  }
+
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
-      _filters = _filters.withSearch(value);
-      _reload();
-    });
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () => _setFilters(_filters.copyWith(search: value)));
   }
 
   Future<void> _openFilters() async {
@@ -104,73 +109,51 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       builder: (_) => FilterSheet(initial: _filters),
     );
 
-    if (filters == null) return;
-
-    _filters = filters.withSearch(_search.text);
-    _reload();
-  }
-
-  void _clearFilter(DiscoverFilters filters) {
-    _filters = filters;
-    _reload();
+    if (filters != null) _setFilters(filters.copyWith(search: _search.text));
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final me = ref.watch(sessionProvider).value?.currentEnrollment;
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Highlight('Discover', style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Students who study what you study come first.',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      appBar: AppBar(title: const Text('Discover')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            child: TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search by name',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  tooltip: 'More filters',
+                  onPressed: _openFilters,
+                  icon: Badge(
+                    isLabelVisible: _filters.interest != null,
+                    smallSize: 8,
+                    child: const Icon(Icons.tune),
                   ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _search,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'Search by name',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: IconButton(
-                        tooltip: 'Filters',
-                        onPressed: _openFilters,
-                        icon: Badge(
-                          isLabelVisible: _filters.activeCount > 0,
-                          label: Text('${_filters.activeCount}'),
-                          child: const Icon(Icons.tune),
-                        ),
-                      ),
-                    ),
-                    onChanged: _onSearchChanged,
-                  ),
-                  _ActiveFilters(filters: _filters, onChanged: _clearFilter),
-                ],
+                ),
               ),
+              onChanged: _onSearchChanged,
             ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _reload,
-                child: _buildList(theme),
-              ),
+          ),
+          _QuickFilters(filters: _filters, me: me, onChanged: _setFilters),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _reload,
+              child: _buildList(me),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildList(ThemeData theme) {
+  Widget _buildList(Enrollment? me) {
     if (_students.isEmpty && _error != null) {
       return _Message(
         icon: Icons.cloud_off_rounded,
@@ -181,24 +164,34 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     }
 
     if (_students.isEmpty && !_loading && !_hasMore) {
-      return const _Message(
+      return _Message(
         icon: Icons.travel_explore_rounded,
         title: 'No students found',
         message: 'Try a different name or fewer filters.',
+        action: _filters.activeCount > 0
+            ? OutlinedButton(
+                onPressed: () => _setFilters(DiscoverFilters(search: _filters.search)),
+                child: const Text('Clear filters'),
+              )
+            : null,
       );
     }
 
     return ListView.separated(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       itemCount: _students.length + 1,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         if (index < _students.length) {
           final student = _students[index];
 
-          return _StudentCard(student: student, onTap: () => context.push('/discover/${student.id}'));
+          return _StudentCard(
+            student: student,
+            me: me,
+            onTap: () => context.push('/discover/${student.id}'),
+          );
         }
 
         if (_loading) {
@@ -218,50 +211,72 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 }
 
-class _ActiveFilters extends StatelessWidget {
-  const _ActiveFilters({required this.filters, required this.onChanged});
+/// One-tap filters for "students like me", plus chips for anything set in the full filter sheet.
+class _QuickFilters extends StatelessWidget {
+  const _QuickFilters({required this.filters, required this.me, required this.onChanged});
 
   final DiscoverFilters filters;
+  final Enrollment? me;
   final ValueChanged<DiscoverFilters> onChanged;
-
-  DiscoverFilters _without({bool university = false, bool field = false, bool degree = false, bool interest = false}) =>
-      DiscoverFilters(
-        search: filters.search,
-        university: university ? null : filters.university,
-        fieldOfStudy: field ? null : filters.fieldOfStudy,
-        degreeLevel: degree ? null : filters.degreeLevel,
-        interest: interest ? null : filters.interest,
-      );
 
   @override
   Widget build(BuildContext context) {
-    if (filters.activeCount == 0) return const SizedBox.shrink();
+    final me = this.me;
+    final university = filters.university;
+    final field = filters.fieldOfStudy;
+    final otherUniversity = university != null && university != me?.university;
+    final otherField = field != null && field != me?.fieldOfStudy;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+    return SizedBox(
+      height: 56,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         children: [
-          if (filters.university != null)
-            InputChip(
-              label: Text(filters.university!.name),
-              onDeleted: () => onChanged(_without(university: true)),
+          if (me != null) ...[
+            FilterChip(
+              label: const Text('My university'),
+              selected: university == me.university,
+              onSelected: (on) => onChanged(filters.copyWith(university: () => on ? me.university : null)),
             ),
-          if (filters.fieldOfStudy != null)
-            InputChip(
-              label: Text(filters.fieldOfStudy!.name),
-              onDeleted: () => onChanged(_without(field: true)),
+            const SizedBox(width: 8),
+            FilterChip(
+              label: const Text('My field'),
+              selected: field == me.fieldOfStudy,
+              onSelected: (on) => onChanged(filters.copyWith(fieldOfStudy: () => on ? me.fieldOfStudy : null)),
             ),
-          if (filters.degreeLevel != null)
-            InputChip(
-              label: Text(filters.degreeLevel!.label),
-              onDeleted: () => onChanged(_without(degree: true)),
+            const SizedBox(width: 8),
+          ],
+          for (final level in DegreeLevel.values) ...[
+            FilterChip(
+              label: Text(level.label),
+              selected: filters.degreeLevel == level,
+              onSelected: (on) => onChanged(filters.copyWith(degreeLevel: () => on ? level : null)),
             ),
+            const SizedBox(width: 8),
+          ],
+          // Filters from the sheet that the quick chips above can't show.
+          if (otherUniversity) ...[
+            InputChip(
+              label: Text(university.name),
+              selected: true,
+              onDeleted: () => onChanged(filters.copyWith(university: () => null)),
+            ),
+            const SizedBox(width: 8),
+          ],
+          if (otherField) ...[
+            InputChip(
+              label: Text(field.name),
+              selected: true,
+              onDeleted: () => onChanged(filters.copyWith(fieldOfStudy: () => null)),
+            ),
+            const SizedBox(width: 8),
+          ],
           if (filters.interest != null)
             InputChip(
-              label: Text('Likes ${filters.interest}'),
-              onDeleted: () => onChanged(_without(interest: true)),
+              label: Text('♥ ${filters.interest}'),
+              selected: true,
+              onDeleted: () => onChanged(filters.copyWith(interest: () => null)),
             ),
         ],
       ),
@@ -270,15 +285,19 @@ class _ActiveFilters extends StatelessWidget {
 }
 
 class _StudentCard extends StatelessWidget {
-  const _StudentCard({required this.student, required this.onTap});
+  const _StudentCard({required this.student, required this.me, required this.onTap});
 
   final StudentSummary student;
+  final Enrollment? me;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final scheme = theme.colorScheme;
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final sameUniversity = student.university == me?.university;
+    final sameField = student.fieldOfStudy == me?.fieldOfStudy;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -298,37 +317,56 @@ class _StudentCard extends StatelessWidget {
                     Text(student.displayName, style: theme.textTheme.titleMedium),
                     const SizedBox(height: 2),
                     Text('${student.degreeLevel.label} · ${student.fieldOfStudy.name}', style: muted),
-                    Text(student.university.name, style: muted),
-                    if (student.sharedInterests.isNotEmpty) ...[
+                    // Your own university is implied by its tag below, so only others are spelled out.
+                    if (!sameUniversity) Text(student.university.name, style: muted),
+                    if (sameUniversity || sameField || student.sharedInterests.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          for (final interest in student.sharedInterests)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.secondaryContainer,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                interest,
-                                style: theme.textTheme.labelMedium
-                                    ?.copyWith(color: theme.colorScheme.onSecondaryContainer),
-                              ),
+                          if (sameUniversity)
+                            const _Tag(
+                              label: 'Your university',
+                              background: AppColors.mintContainer,
+                              foreground: AppColors.onMintContainer,
                             ),
+                          if (sameField)
+                            _Tag(
+                              label: 'Your field',
+                              background: scheme.primaryContainer,
+                              foreground: scheme.onPrimaryContainer,
+                            ),
+                          for (final interest in student.sharedInterests)
+                            _Tag(label: '♥ $interest', background: AppColors.sun, foreground: AppColors.ink),
                         ],
                       ),
                     ],
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.label, required this.background, required this.foreground});
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
+      child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: foreground)),
     );
   }
 }
