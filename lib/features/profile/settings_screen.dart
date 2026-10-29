@@ -16,7 +16,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _savingPrivacy = false;
-  bool _deleting = false;
+  bool _leaving = false;
 
   Future<void> _updatePrivacy(UserInfo user, PrivacySettings settings) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -34,22 +34,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _deleteAccount() async {
+  /// Confirms, then runs [action], which ends the session. The router then leaves this screen.
+  Future<void> _leave({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Future<void> Function() action,
+  }) async {
     final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: const Text(
-          'Your profile will disappear from Campus and you\'ll be signed out on every device. '
-          'You won\'t be able to sign in with this account again.',
-        ),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Delete'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
@@ -57,16 +60,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     if (confirmed != true) return;
 
-    setState(() => _deleting = true);
+    setState(() => _leaving = true);
 
     try {
-      // Signing out clears the session, and the router then leaves this screen.
-      await ref.read(sessionProvider.notifier).deleteAccount();
+      await action();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
-      if (mounted) setState(() => _deleting = false);
+      if (mounted) setState(() => _leaving = false);
     }
   }
+
+  Future<void> _deactivateAccount() => _leave(
+        title: 'Deactivate your account?',
+        message: 'Your profile will be hidden and you\'ll be signed out on every device. '
+            'Sign in again any time to reactivate it.',
+        confirmLabel: 'Deactivate',
+        action: ref.read(sessionProvider.notifier).deactivateAccount,
+      );
+
+  Future<void> _deleteAccount() => _leave(
+        title: 'Delete your account?',
+        message: 'Your profile, studies and university emails will be removed and you\'ll be signed out on every device. '
+            'Signing in again will start a brand-new account.',
+        confirmLabel: 'Delete',
+        action: ref.read(sessionProvider.notifier).deleteAccount,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -128,18 +146,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     const SizedBox(height: 24),
                     OutlinedButton.icon(
-                      onPressed: _deleting ? null : () => ref.read(sessionProvider.notifier).signOut(),
+                      onPressed: _leaving ? null : () => ref.read(sessionProvider.notifier).signOut(),
                       icon: const Icon(Icons.logout),
                       label: const Text('Sign out'),
                     ),
+                    const SizedBox(height: 32),
+                    Text('Danger zone', style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 12),
                     OutlinedButton(
-                      onPressed: _deleting ? null : _deleteAccount,
+                      onPressed: _leaving ? null : _deactivateAccount,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: scheme.error,
                         side: BorderSide(color: scheme.error.withValues(alpha: 0.4)),
                       ),
-                      child: _deleting ? const ButtonSpinner() : const Text('Delete account'),
+                      child: const Text('Deactivate account'),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _leaving ? null : _deleteAccount,
+                      style: FilledButton.styleFrom(backgroundColor: scheme.error),
+                      child: _leaving ? const ButtonSpinner() : const Text('Delete account'),
                     ),
                   ],
                 ),

@@ -34,5 +34,7 @@ class ProfileRepository {
     return PrivacySettings.fromJson(response.data!);
   }
 
+  Future<void> deactivateAccount() => _client.dio.post<void>('/users/me/deactivate');
+
   Future<void> deleteAccount() => _client.dio.delete<void>('/users/me');
 }

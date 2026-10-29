@@ -52,7 +52,13 @@ class SessionController extends AsyncNotifier<UserInfo?> {
   /// Replaces the user with a fresher copy the API returned, e.g. after a profile edit.
   void setUser(UserInfo user) => state = AsyncData(user);
 
-  /// The API deactivates the account and revokes its sessions; sign out locally afterwards.
+  /// Hides the account until the user signs in again. The API revokes its sessions.
+  Future<void> deactivateAccount() async {
+    await ref.read(profileRepositoryProvider).deactivateAccount();
+    await signOut();
+  }
+
+  /// Deletes the account for good; signing in again creates a new one. The API revokes its sessions.
   Future<void> deleteAccount() async {
     await ref.read(profileRepositoryProvider).deleteAccount();
     await signOut();
