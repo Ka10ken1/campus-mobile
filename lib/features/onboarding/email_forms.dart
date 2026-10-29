@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api_exception.dart';
+import '../../core/async_action.dart';
+import '../../core/widgets/brand.dart';
 import 'onboarding_providers.dart';
 
 class AddEmailForm extends ConsumerStatefulWidget {
@@ -11,10 +12,8 @@ class AddEmailForm extends ConsumerStatefulWidget {
   ConsumerState<AddEmailForm> createState() => _AddEmailFormState();
 }
 
-class _AddEmailFormState extends ConsumerState<AddEmailForm> {
+class _AddEmailFormState extends ConsumerState<AddEmailForm> with AsyncActionState<AddEmailForm> {
   final _email = TextEditingController();
-  bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -27,20 +26,11 @@ class _AddEmailFormState extends ConsumerState<AddEmailForm> {
 
     if (email.isEmpty) return;
 
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-
-    try {
+    await runAction(() async {
       await ref.read(onboardingRepositoryProvider).addUniversityEmail(email);
       ref.invalidate(universityEmailsProvider);
       _email.clear();
-    } catch (e) {
-      if (mounted) setState(() => _error = ApiException.from(e).message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
@@ -51,17 +41,19 @@ class _AddEmailFormState extends ConsumerState<AddEmailForm> {
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.send,
           decoration: InputDecoration(
             labelText: 'University email',
-            border: const OutlineInputBorder(),
-            errorText: _error,
+            hintText: 'name@university.edu',
+            prefixIcon: const Icon(Icons.alternate_email),
+            errorText: error,
           ),
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: 12),
         FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy ? const _ButtonSpinner() : const Text('Send verification'),
+          onPressed: busy ? null : _submit,
+          child: busy ? const ButtonSpinner() : const Text('Send verification'),
         ),
       ],
     );
@@ -75,10 +67,8 @@ class VerifyTokenForm extends ConsumerStatefulWidget {
   ConsumerState<VerifyTokenForm> createState() => _VerifyTokenFormState();
 }
 
-class _VerifyTokenFormState extends ConsumerState<VerifyTokenForm> {
+class _VerifyTokenFormState extends ConsumerState<VerifyTokenForm> with AsyncActionState<VerifyTokenForm> {
   final _token = TextEditingController();
-  bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -91,19 +81,10 @@ class _VerifyTokenFormState extends ConsumerState<VerifyTokenForm> {
 
     if (token.isEmpty) return;
 
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-
-    try {
+    await runAction(() async {
       await ref.read(onboardingRepositoryProvider).verifyUniversityEmail(token);
       ref.invalidate(universityEmailsProvider);
-    } catch (e) {
-      if (mounted) setState(() => _error = ApiException.from(e).message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
@@ -113,29 +94,21 @@ class _VerifyTokenFormState extends ConsumerState<VerifyTokenForm> {
       children: [
         TextField(
           controller: _token,
+          textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             labelText: 'Verification token',
             helperText: 'Paste the token from the email we sent you.',
-            border: const OutlineInputBorder(),
-            errorText: _error,
+            prefixIcon: const Icon(Icons.key_rounded),
+            errorText: error,
           ),
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: 12),
         FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy ? const _ButtonSpinner() : const Text('Verify'),
+          onPressed: busy ? null : _submit,
+          child: busy ? const ButtonSpinner() : const Text('Verify'),
         ),
       ],
     );
-  }
-}
-
-class _ButtonSpinner extends StatelessWidget {
-  const _ButtonSpinner();
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2));
   }
 }

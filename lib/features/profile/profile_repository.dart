@@ -11,4 +11,28 @@ class ProfileRepository {
 
     return UserInfo.fromJson(response.data!);
   }
+
+  Future<UserInfo> updateProfile({
+    required String displayName,
+    String? bio,
+    String? avatarUrl,
+    required List<String> interests,
+  }) async {
+    final response = await _client.dio.put<Map<String, dynamic>>('/users/me/profile', data: {
+      'displayName': displayName,
+      'bio': bio,
+      'avatarUrl': avatarUrl,
+      'interests': interests,
+    });
+
+    return UserInfo.fromJson(response.data!);
+  }
+
+  Future<PrivacySettings> updatePrivacy(PrivacySettings settings) async {
+    final response = await _client.dio.put<Map<String, dynamic>>('/users/me/privacy', data: settings.toJson());
+
+    return PrivacySettings.fromJson(response.data!);
+  }
+
+  Future<void> deleteAccount() => _client.dio.delete<void>('/users/me');
 }

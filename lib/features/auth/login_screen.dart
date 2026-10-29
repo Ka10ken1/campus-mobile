@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/async_action.dart';
+import '../../core/widgets/brand.dart';
+import '../../core/widgets/error_banner.dart';
 import 'google_sign_in_service.dart';
 import 'session_controller.dart';
 
@@ -13,10 +17,8 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> with AsyncActionState<LoginScreen> {
   final _devEmail = TextEditingController();
-  bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -24,89 +26,158 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-
+  Future<void> _googleSignIn() async {
     try {
-      await action();
+      await ref.read(sessionProvider.notifier).signInWithGoogle();
     } on SignInCancelled {
       // The user backed out of the account picker; nothing to report.
-    } catch (e) {
-      if (mounted) setState(() => _error = ApiException.from(e).message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _devSignIn() async {
+    // The "dev:" prefix is added below, so drop one if it was typed by hand.
+    final email = _devEmail.text.trim().replaceFirst(RegExp(r'^dev:'), '');
+
+    if (email.isEmpty) throw ApiException(message: 'Enter an email.');
+
+    await ref.read(sessionProvider.notifier).signInWithGoogleIdToken('dev:$email');
   }
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.read(sessionProvider.notifier);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Campus', style: theme.textTheme.displaySmall, textAlign: TextAlign.center),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Find students who study what you study.',
-                    style: theme.textTheme.bodyLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 40),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : () => _run(session.signInWithGoogle),
-                    icon: const Icon(Icons.login),
-                    label: const Text('Continue with Google'),
-                  ),
-                  if (kDebugMode) ...[
-                    const SizedBox(height: 32),
-                    const Divider(),
-                    const SizedBox(height: 16),
-                    Text('Development sign-in', style: theme.textTheme.labelLarge),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _devEmail,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+                  HeroHeader(
+                    padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 40, 24, 48),
+                    child: Column(
+                      children: [
+                        const AppLogo(size: 84),
+                        const SizedBox(height: 24),
+                        Text('Campus', style: theme.textTheme.displayMedium?.copyWith(color: scheme.onPrimary)),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Your university, your people.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onPrimary.withValues(alpha: 0.85)),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(() async {
-                                final email = _devEmail.text.trim();
-
-                                if (email.isEmpty) throw ApiException(message: 'Enter an email.');
-
-                                await session.signInWithGoogleIdToken('dev:$email');
-                              }),
-                      child: const Text('Sign in as this email'),
+                  ),
+                  Expanded(
+                    child: SafeArea(
+                      top: false,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Find your', style: theme.textTheme.headlineMedium),
+                                    Highlight('study crew', style: theme.textTheme.headlineMedium),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Meet students who study what you study.',
+                                  style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                                ),
+                                const SizedBox(height: 28),
+                                FilledButton.icon(
+                                  onPressed: busy ? null : () => runAction(_googleSignIn),
+                                  icon: busy ? const ButtonSpinner() : const _GoogleBadge(),
+                                  label: const Text('Continue with Google'),
+                                ),
+                                if (error != null) ...[
+                                  const SizedBox(height: 16),
+                                  ErrorBanner(message: error!),
+                                ],
+                                if (kDebugMode) ..._buildDevSignIn(theme),
+                                const Spacer(),
+                                const SizedBox(height: 24),
+                                Text(
+                                  'You\'ll verify your university email in the next step.',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(_error!, style: TextStyle(color: theme.colorScheme.error), textAlign: TextAlign.center),
-                  ],
-                  if (_busy) ...[
-                    const SizedBox(height: 16),
-                    const Center(child: CircularProgressIndicator()),
-                  ],
+                  ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
+      ),
+    );
+  }
+
+  List<Widget> _buildDevSignIn(ThemeData theme) {
+    return [
+      const SizedBox(height: 28),
+      Row(
+        children: [
+          const Expanded(child: Divider()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'DEVELOPMENT',
+              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, letterSpacing: 1.2),
+            ),
+          ),
+          const Expanded(child: Divider()),
+        ],
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        controller: _devEmail,
+        enabled: !busy,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => runAction(_devSignIn),
+        decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.alternate_email)),
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton(
+        onPressed: busy ? null : () => runAction(_devSignIn),
+        child: const Text('Sign in as this email'),
+      ),
+    ];
+  }
+}
+
+class _GoogleBadge extends StatelessWidget {
+  const _GoogleBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+      child: const Text(
+        'G',
+        style: TextStyle(color: Color(0xFF4285F4), fontWeight: FontWeight.w800, fontSize: 15, height: 1),
       ),
     );
   }

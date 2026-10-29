@@ -39,6 +39,26 @@ void main() {
 
     expect(user.isStudent, isFalse);
     expect(user.currentEnrollment, isNull);
+    expect(user.interests, isEmpty);
+    expect(user.privacy.profileVisibility, Audience.everyone);
+  });
+
+  test('UserInfo parses bio, interests and privacy settings', () {
+    final user = UserInfo.fromJson({
+      'id': '1',
+      'displayName': 'Ana',
+      'emailVerified': true,
+      'isStudent': true,
+      'bio': 'Hi!',
+      'interests': ['Chess', 'Hiking'],
+      'privacy': {'profileVisibility': 'SameUniversity', 'messagePermission': 'Nobody'},
+    });
+
+    expect(user.bio, 'Hi!');
+    expect(user.interests, ['Chess', 'Hiking']);
+    expect(user.privacy.profileVisibility, Audience.sameUniversity);
+    expect(user.privacy.messagePermission, Audience.nobody);
+    expect(user.privacy.toJson(), {'profileVisibility': 'SameUniversity', 'messagePermission': 'Nobody'});
   });
 
   test('ApiException reads the API problem details', () {
