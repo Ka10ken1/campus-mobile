@@ -1,0 +1,398 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/api_exception.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/brand.dart';
+import '../auth/session_controller.dart';
+import 'chat_providers.dart';
+import 'models.dart';
+import 'time_format.dart';
+
+final _conversationProvider = FutureProvider.autoDispose.family<Conversation, String>(
+  (ref, id) => ref.watch(chatRepositoryProvider).getConversation(id),
+);
+
+class ChatScreen extends ConsumerStatefulWidget {
+  const ChatScreen({super.key, required this.conversationId});
+
+  final String conversationId;
+
+  @override
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  late final OpenConversation _openConversation;
+  Timer? _markReadDebounce;
+
+  // Newest first, matching the reversed list.
+  var _messages = <ChatMessage>[];
+  var _hasMore = true;
+  var _loading = false;
+  var _sending = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _openConversation = ref.read(openConversationProvider.notifier);
+    // Set after the first frame; providers can't change while the tree is building.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openConversation.open(widget.conversationId));
+
+    final realtime = ref.read(chatRealtimeProvider);
+    _subscriptions
+      ..add(realtime.messages.listen(_onMessage))
+      ..add(realtime.resynced.listen((_) => _loadNewest()));
+
+    _scroll.addListener(_onScroll);
+    _loadNewest();
+  }
+
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
+    _markReadDebounce?.cancel();
+    final openConversation = _openConversation;
+    final conversationId = widget.conversationId;
+    Future.microtask(() => openConversation.close(conversationId));
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    // The list is reversed, so older messages are at the max scroll extent.
+    if (_scroll.position.extentAfter < 300) _loadOlder();
+  }
+
+  Future<void> _loadNewest() async {
+    try {
+      final page = await ref.read(chatRepositoryProvider).getMessages(widget.conversationId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _messages = _merge(page.items, _messages);
+        // Only trust hasMore on first load; afterwards older pages are already loaded or loading.
+        if (_messages.length == page.items.length) _hasMore = page.hasMore;
+        _error = null;
+      });
+
+      _markRead();
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.from(e).message);
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (_loading || !_hasMore || _messages.isEmpty) return;
+
+    setState(() => _loading = true);
+
+    try {
+      final page = await ref
+          .read(chatRepositoryProvider)
+          .getMessages(widget.conversationId, before: _messages.last.id);
+
+      if (!mounted) return;
+
+      setState(() {
+        _messages = _merge(_messages, page.items);
+        _hasMore = page.hasMore;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _onMessage(ChatMessage message) {
+    if (message.conversationId != widget.conversationId) return;
+
+    setState(() => _messages = _merge([message], _messages));
+
+    if (message.senderId != ref.read(sessionProvider).value?.id) _markRead();
+  }
+
+  void _markRead() {
+    ref.read(conversationsProvider.notifier).markReadLocally(widget.conversationId);
+
+    // Bursts of incoming messages only need one read call.
+    _markReadDebounce?.cancel();
+    _markReadDebounce = Timer(const Duration(milliseconds: 500), () {
+      ref.read(chatRepositoryProvider).markRead(widget.conversationId).ignore();
+    });
+  }
+
+  Future<void> _send() async {
+    final body = _input.text.trim();
+
+    if (body.isEmpty || _sending) return;
+
+    setState(() => _sending = true);
+
+    try {
+      final message = await ref.read(chatRepositoryProvider).sendMessage(widget.conversationId, body);
+
+      if (!mounted) return;
+
+      _input.clear();
+      setState(() => _messages = _merge([message], _messages));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Combines two lists of messages, dropping duplicates (the sender also receives their own message
+  /// from the hub) and keeping newest first.
+  static List<ChatMessage> _merge(List<ChatMessage> a, List<ChatMessage> b) {
+    final byId = {for (final message in [...b, ...a]) message.id: message};
+
+    return byId.values.toList()..sort((x, y) => y.createdAt.compareTo(x.createdAt));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final conversation = ref.watch(_conversationProvider(widget.conversationId));
+    final myId = ref.watch(sessionProvider).value?.id;
+    final otherUser = conversation.value?.otherUser;
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: otherUser == null
+            ? null
+            : InkWell(
+                onTap: otherUser.isDeactivated ? null : () => context.push('/discover/${otherUser.id}'),
+                child: Row(
+                  children: [
+                    UserAvatar(name: otherUser.displayName, url: otherUser.avatarUrl, radius: 18),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(otherUser.displayName, overflow: TextOverflow.ellipsis)),
+                  ],
+                ),
+              ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(child: _buildMessages(myId)),
+            if (otherUser?.isDeactivated ?? false)
+              const _Notice(text: 'This account is deactivated. You can\'t reply.')
+            else
+              _Composer(controller: _input, sending: _sending, onSend: _send),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessages(String? myId) {
+    if (_messages.isEmpty && _error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _loadNewest, child: const Text('Try again')),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_messages.isEmpty) {
+      return Center(
+        child: Text(
+          'Say hi 👋',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      controller: _scroll,
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      itemCount: _messages.length + (_hasMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == _messages.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final message = _messages[index];
+        final older = index + 1 < _messages.length ? _messages[index + 1] : null;
+        final startsDay = older == null || !DateUtils.isSameDay(older.createdAt, message.createdAt);
+        // Consecutive messages from the same person sit closer together.
+        final startsGroup = startsDay || older.senderId != message.senderId;
+
+        return Column(
+          children: [
+            if (startsDay) _DaySeparator(day: message.createdAt),
+            Padding(
+              padding: EdgeInsets.only(top: startsGroup ? 10 : 2),
+              child: _Bubble(message: message, mine: message.senderId == myId),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.message, required this.mine});
+
+  final ChatMessage message;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = mine ? Colors.white : AppColors.ink;
+
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          decoration: BoxDecoration(
+            color: mine ? AppColors.iris : Colors.white,
+            border: mine ? null : Border.all(color: theme.colorScheme.outlineVariant),
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(20),
+              topRight: const Radius.circular(20),
+              bottomLeft: Radius.circular(mine ? 20 : 6),
+              bottomRight: Radius.circular(mine ? 6 : 20),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: 1,
+                child: Text(message.body, style: theme.textTheme.bodyLarge?.copyWith(color: foreground)),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                formatTime(message.createdAt),
+                style: theme.textTheme.labelSmall?.copyWith(color: foreground.withValues(alpha: 0.7)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DaySeparator extends StatelessWidget {
+  const _DaySeparator({required this.day});
+
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            formatDay(day),
+            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Composer extends StatelessWidget {
+  const _Composer({required this.controller, required this.sending, required this.onSend});
+
+  final TextEditingController controller;
+  final bool sending;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              minLines: 1,
+              maxLines: 5,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Message',
+                counterText: '',
+                contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton.filled(
+            tooltip: 'Send',
+            onPressed: sending ? null : onSend,
+            icon: sending ? const ButtonSpinner() : const Icon(Icons.send_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}

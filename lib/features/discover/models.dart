@@ -103,6 +103,7 @@ class StudentProfile {
     required this.displayName,
     required this.interests,
     required this.isStudent,
+    required this.isBlocked,
     required this.canMessage,
     this.avatarUrl,
     this.bio,
@@ -116,6 +117,9 @@ class StudentProfile {
   final List<String> interests;
   final bool isStudent;
   final Enrollment? currentEnrollment;
+
+  /// I blocked them.
+  final bool isBlocked;
   final bool canMessage;
 
   factory StudentProfile.fromJson(Map<String, dynamic> json) => StudentProfile(
@@ -128,6 +132,7 @@ class StudentProfile {
         currentEnrollment: json['currentEnrollment'] == null
             ? null
             : Enrollment.fromJson(json['currentEnrollment'] as Map<String, dynamic>),
+        isBlocked: json['isBlocked'] as bool? ?? false,
         canMessage: json['canMessage'] as bool,
       );
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
@@ -142,6 +143,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                        leading: IconBadge(
+                          icon: Icons.block,
+                          background: scheme.tertiaryContainer,
+                          foreground: scheme.onTertiaryContainer,
+                          size: 32,
+                        ),
+                        title: const Text('Blocked users'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/profile/settings/blocked'),
                       ),
                     ),
                     const SizedBox(height: 24),

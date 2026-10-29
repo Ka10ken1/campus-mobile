@@ -40,6 +40,19 @@ class ApiClient {
   /// Concurrent callers share one request, because the API rotates refresh tokens.
   Future<AuthTokens?> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
+  /// An access token that is valid for at least another minute, refreshing first if needed.
+  /// For connections that can't retry on 401 themselves, like the chat socket.
+  Future<String?> freshAccessToken() async {
+    final token = _tokens.accessToken;
+    final expiresAt = _tokens.accessTokenExpiresAt;
+
+    if (token != null && expiresAt != null && expiresAt.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
+      return token;
+    }
+
+    return (await refresh())?.accessToken;
+  }
+
   Future<AuthTokens?> _refresh() async {
     final refreshToken = await _tokens.readRefreshToken();
 

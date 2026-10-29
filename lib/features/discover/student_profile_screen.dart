@@ -1,24 +1,102 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../chat/chat_providers.dart';
 import '../profile/studies_card.dart';
 import 'discover_providers.dart';
 import 'models.dart';
 
-class StudentProfileScreen extends ConsumerWidget {
+class StudentProfileScreen extends ConsumerStatefulWidget {
   const StudentProfileScreen({super.key, required this.id});
 
   final String id;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudentProfileScreen> createState() => _StudentProfileScreenState();
+}
+
+class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
+  var _busy = false;
+
+  String get id => widget.id;
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+
+    setState(() => _busy = true);
+
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _message() => _run(() async {
+        final conversation = await ref.read(chatRepositoryProvider).startConversation(id);
+
+        if (mounted) context.push('/chats/${conversation.id}');
+      });
+
+  Future<void> _block(StudentProfile student) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Block ${student.displayName}?'),
+        content: const Text(
+          'They won\'t be able to message you or find you in Discover, and you won\'t see them either. '
+          'They aren\'t told that you blocked them.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await _run(() async {
+      await ref.read(chatRepositoryProvider).block(id);
+      ref.invalidate(studentProfileProvider(id));
+    });
+  }
+
+  Future<void> _unblock() => _run(() async {
+        await ref.read(chatRepositoryProvider).unblock(id);
+        ref.invalidate(studentProfileProvider(id));
+      });
+
+  @override
+  Widget build(BuildContext context) {
     final profile = ref.watch(studentProfileProvider(id));
+    final student = profile.value;
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: [
+          if (student != null)
+            PopupMenuButton<void>(
+              enabled: !_busy,
+              itemBuilder: (_) => [
+                student.isBlocked
+                    ? PopupMenuItem(onTap: _unblock, child: const Text('Unblock'))
+                    : PopupMenuItem(onTap: () => _block(student), child: const Text('Block')),
+              ],
+            ),
+        ],
+      ),
+      bottomNavigationBar: student == null ? null : _MessageBar(student: student, busy: _busy, onMessage: _message),
       body: profile.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -44,6 +122,39 @@ class StudentProfileScreen extends ConsumerWidget {
           ),
         ),
         data: (student) => _ProfileBody(student: student),
+      ),
+    );
+  }
+}
+
+class _MessageBar extends StatelessWidget {
+  const _MessageBar({required this.student, required this.busy, required this.onMessage});
+
+  final StudentProfile student;
+  final bool busy;
+  final VoidCallback onMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reason = student.isBlocked
+        ? 'You blocked ${student.displayName}. Unblock them from the menu to message them.'
+        : '${student.displayName} isn\'t accepting messages from you.';
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: student.canMessage
+            ? FilledButton.icon(
+                onPressed: busy ? null : onMessage,
+                icon: busy ? const ButtonSpinner() : const Icon(Icons.chat_bubble_outline),
+                label: const Text('Message'),
+              )
+            : Text(
+                reason,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
       ),
     );
   }
