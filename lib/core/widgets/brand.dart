@@ -121,6 +121,32 @@ class IconBadge extends StatelessWidget {
   }
 }
 
+/// A user's photo, or their initial on a highlighter-yellow circle when they have none.
+class UserAvatar extends StatelessWidget {
+  const UserAvatar({super.key, required this.name, this.url, this.radius = 24});
+
+  final String name;
+  final String? url;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppColors.sun,
+      backgroundImage: url == null ? null : NetworkImage(url!),
+      child: url == null
+          ? Text(
+              initial,
+              style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w800, color: AppColors.ink),
+            )
+          : null,
+    );
+  }
+}
+
 class ButtonSpinner extends StatelessWidget {
   const ButtonSpinner({super.key});
 

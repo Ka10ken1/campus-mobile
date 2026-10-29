@@ -1,14 +1,23 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'features/auth/login_screen.dart';
 import 'features/auth/session_controller.dart';
 import 'features/auth/splash_screen.dart';
+import 'features/discover/discover_screen.dart';
+import 'features/discover/student_profile_screen.dart';
+import 'features/home/home_shell.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/profile/edit_profile_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/settings_screen.dart';
+
+// Pages pushed on this navigator cover the bottom navigation bar.
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+
+// Where a signed-in, enrolled user may be; anything else sends them to /discover.
+const _homeLocations = ['/discover', '/profile'];
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -17,6 +26,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
+    navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: refresh,
     redirect: (context, state) {
@@ -26,22 +36,58 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!session.hasValue) return location == '/splash' ? null : '/splash';
 
       final user = session.requireValue;
-      // isStudent only means a university email is verified; the profile needs an active enrollment.
-      final target = user == null ? '/login' : (user.currentEnrollment != null ? '/profile' : '/onboarding');
 
-      // Pages nested under the target (e.g. /profile/edit) are allowed too.
-      return location == target || location.startsWith('$target/') ? null : target;
+      if (user == null) return location == '/login' ? null : '/login';
+
+      // isStudent only means a university email is verified; the app needs an active enrollment.
+      if (user.currentEnrollment == null) return location == '/onboarding' ? null : '/onboarding';
+
+      final atHome = _homeLocations.any((home) => location == home || location.startsWith('$home/'));
+
+      return atHome ? null : '/discover';
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
-      GoRoute(
-        path: '/profile',
-        builder: (_, _) => const ProfileScreen(),
-        routes: [
-          GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
-          GoRoute(path: 'settings', builder: (_, _) => const SettingsScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, navigationShell) => HomeShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/discover',
+                builder: (_, _) => const DiscoverScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, state) => StudentProfileScreen(id: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (_, _) => const ProfileScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, _) => const EditProfileScreen(),
+                  ),
+                  GoRoute(
+                    path: 'settings',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, _) => const SettingsScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ],
       ),
     ],

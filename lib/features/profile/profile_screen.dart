@@ -7,8 +7,8 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
-import '../onboarding/models.dart';
 import '../onboarding/onboarding_providers.dart';
+import 'studies_card.dart';
 import 'user_info.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -65,7 +65,7 @@ class ProfileScreen extends ConsumerWidget {
                       _AboutCard(user: user),
                       const SizedBox(height: 16),
                       if (enrollment != null) ...[
-                        _StudiesCard(enrollment: enrollment),
+                        StudiesCard(enrollment: enrollment),
                         const SizedBox(height: 16),
                         OutlinedButton(
                           onPressed: () => _endEnrollment(context, ref, enrollment.id),
@@ -126,17 +126,7 @@ class _ProfileHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: onPrimary, shape: BoxShape.circle),
-            child: CircleAvatar(
-              radius: 46,
-              backgroundColor: AppColors.sun,
-              backgroundImage: user.avatarUrl == null ? null : NetworkImage(user.avatarUrl!),
-              child: user.avatarUrl == null
-                  ? Text(
-                      name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                      style: theme.textTheme.headlineMedium?.copyWith(color: AppColors.ink),
-                    )
-                  : null,
-            ),
+            child: UserAvatar(name: name, url: user.avatarUrl, radius: 46),
           ),
           const SizedBox(height: 16),
           Text(
@@ -224,101 +214,6 @@ class _AboutCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _StudiesCard extends StatelessWidget {
-  const _StudiesCard({required this.enrollment});
-
-  final Enrollment enrollment;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final years = enrollment.expectedGraduationYear == null
-        ? 'Since ${enrollment.startYear}'
-        : '${enrollment.startYear} – ${enrollment.expectedGraduationYear}';
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Studies', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 20),
-            _InfoRow(
-              icon: Icons.account_balance_outlined,
-              background: scheme.primaryContainer,
-              foreground: scheme.onPrimaryContainer,
-              label: 'University',
-              value: enrollment.university.name,
-            ),
-            const SizedBox(height: 16),
-            _InfoRow(
-              icon: Icons.menu_book_outlined,
-              background: scheme.secondaryContainer,
-              foreground: scheme.onSecondaryContainer,
-              label: 'Field of study',
-              value: enrollment.fieldOfStudy.name,
-            ),
-            const SizedBox(height: 16),
-            _InfoRow(
-              icon: Icons.workspace_premium_outlined,
-              background: scheme.tertiaryContainer,
-              foreground: scheme.onTertiaryContainer,
-              label: 'Degree',
-              value: enrollment.degreeLevel.label,
-            ),
-            const SizedBox(height: 16),
-            _InfoRow(
-              icon: Icons.calendar_today_outlined,
-              background: AppColors.mintContainer,
-              foreground: AppColors.onMintContainer,
-              label: 'Years',
-              value: years,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.background,
-    required this.foreground,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final Color background;
-  final Color foreground;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      children: [
-        IconBadge(icon: icon, background: background, foreground: foreground),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-              Text(value, style: theme.textTheme.bodyLarge),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

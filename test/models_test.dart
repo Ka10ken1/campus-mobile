@@ -1,4 +1,5 @@
 import 'package:campus_mobile/core/api_exception.dart';
+import 'package:campus_mobile/features/discover/models.dart';
 import 'package:campus_mobile/features/onboarding/models.dart';
 import 'package:campus_mobile/features/profile/user_info.dart';
 import 'package:dio/dio.dart';
@@ -59,6 +60,41 @@ void main() {
     expect(user.privacy.profileVisibility, Audience.sameUniversity);
     expect(user.privacy.messagePermission, Audience.nobody);
     expect(user.privacy.toJson(), {'profileVisibility': 'SameUniversity', 'messagePermission': 'Nobody'});
+  });
+
+  test('Discovery page parses students and their shared interests', () {
+    final page = PagedResult.fromJson({
+      'items': [
+        {
+          'id': 'u2',
+          'displayName': 'Nino',
+          'avatarUrl': null,
+          'university': {'id': 'u1', 'name': 'Tbilisi State University'},
+          'fieldOfStudy': {'id': 'f1', 'name': 'Computer Science'},
+          'degreeLevel': 'Master',
+          'sharedInterests': ['Chess'],
+        },
+      ],
+      'page': 1,
+      'pageSize': 20,
+      'hasMore': true,
+    }, StudentSummary.fromJson);
+
+    expect(page.hasMore, isTrue);
+    expect(page.items.single.degreeLevel, DegreeLevel.master);
+    expect(page.items.single.sharedInterests, ['Chess']);
+  });
+
+  test('DiscoverFilters only sends the filters that are set', () {
+    const filters = DiscoverFilters(
+      search: '  ana ',
+      fieldOfStudy: FieldOfStudy(id: 'f1', name: 'Computer Science'),
+      degreeLevel: DegreeLevel.phd,
+    );
+
+    expect(filters.toQuery(), {'search': 'ana', 'fieldOfStudyId': 'f1', 'degreeLevel': 'PhD'});
+    expect(filters.activeCount, 2);
+    expect(const DiscoverFilters().toQuery(), isEmpty);
   });
 
   test('ApiException reads the API problem details', () {
