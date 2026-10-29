@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/session_controller.dart';
 import 'features/auth/splash_screen.dart';
+import 'features/chat/blocked_users_screen.dart';
+import 'features/chat/chat_screen.dart';
+import 'features/chat/chats_screen.dart';
 import 'features/discover/discover_screen.dart';
 import 'features/discover/student_profile_screen.dart';
 import 'features/home/home_shell.dart';
@@ -17,7 +20,7 @@ import 'features/profile/settings_screen.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 // Where a signed-in, enrolled user may be; anything else sends them to /discover.
-const _homeLocations = ['/discover', '/profile'];
+const _homeLocations = ['/discover', '/chats', '/profile'];
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -71,6 +74,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: '/chats',
+                builder: (_, _) => const ChatsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, state) => ChatScreen(conversationId: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: '/profile',
                 builder: (_, _) => const ProfileScreen(),
                 routes: [
@@ -83,6 +101,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'settings',
                     parentNavigatorKey: _rootNavigatorKey,
                     builder: (_, _) => const SettingsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'blocked',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, _) => const BlockedUsersScreen(),
+                      ),
+                    ],
                   ),
                 ],
               ),

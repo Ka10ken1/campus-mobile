@@ -1,0 +1,90 @@
+import 'dart:async';
+
+import 'package:signalr_netcore/signalr_client.dart';
+
+import '../../core/api_client.dart';
+import '../../core/config.dart';
+import 'models.dart';
+
+/// The live connection to the API's chat hub. It only listens; sending goes through REST.
+class ChatRealtime {
+  ChatRealtime(this._client);
+
+  final ApiClient _client;
+
+  final _messages = StreamController<ChatMessage>.broadcast();
+  final _reads = StreamController<ConversationRead>.broadcast();
+  final _resynced = StreamController<void>.broadcast();
+
+  HubConnection? _connection;
+  Timer? _retry;
+  var _wanted = false;
+  var _everConnected = false;
+
+  Stream<ChatMessage> get messages => _messages.stream;
+
+  Stream<ConversationRead> get reads => _reads.stream;
+
+  /// Fires after the connection comes back, since events may have been missed while it was down.
+  Stream<void> get resynced => _resynced.stream;
+
+  Future<void> connect() async {
+    _wanted = true;
+
+    if (_connection != null) return;
+
+    final connection = HubConnectionBuilder()
+        .withUrl('${AppConfig.apiUrl}/hubs/chat', options: HttpConnectionOptions(accessTokenFactory: _accessToken))
+        .withAutomaticReconnect(retryDelays: [0, 2000, 5000, 10000, 30000])
+        .build();
+
+    connection.on('MessageReceived', (args) {
+      _messages.add(ChatMessage.fromJson(args!.first as Map<String, dynamic>));
+    });
+    connection.on('ConversationRead', (args) {
+      _reads.add(ConversationRead.fromJson(args!.first as Map<String, dynamic>));
+    });
+    connection.onreconnected(({connectionId}) => _resynced.add(null));
+    // The built-in reconnect gives up after its last delay; keep trying slowly after that.
+    connection.onclose(({error}) => _scheduleRetry());
+
+    _connection = connection;
+
+    await _start();
+  }
+
+  Future<void> disconnect() async {
+    _wanted = false;
+    _everConnected = false;
+    _retry?.cancel();
+
+    final connection = _connection;
+    _connection = null;
+
+    await connection?.stop();
+  }
+
+  Future<void> _start() async {
+    final connection = _connection;
+
+    if (!_wanted || connection == null || connection.state != HubConnectionState.Disconnected) return;
+
+    try {
+      await connection.start();
+
+      if (_everConnected) _resynced.add(null);
+      _everConnected = true;
+    } catch (_) {
+      _scheduleRetry();
+    }
+  }
+
+  void _scheduleRetry() {
+    if (!_wanted) return;
+
+    _retry?.cancel();
+    _retry = Timer(const Duration(seconds: 15), _start);
+  }
+
+  Future<String> _accessToken() async => await _client.freshAccessToken() ?? '';
+}
