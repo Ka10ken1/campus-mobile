@@ -97,6 +97,15 @@ void main() {
     expect(const DiscoverFilters().toQuery(), isEmpty);
   });
 
+  test('DiscoverFilters.copyWith can set and clear filters', () {
+    const tsu = University(id: 'u1', name: 'TSU');
+    final withUniversity = const DiscoverFilters(degreeLevel: DegreeLevel.master).copyWith(university: () => tsu);
+
+    expect(withUniversity.university, const University(id: 'u1', name: 'Another name, same id'));
+    expect(withUniversity.degreeLevel, DegreeLevel.master);
+    expect(withUniversity.copyWith(university: () => null).university, isNull);
+  });
+
   test('ApiException reads the API problem details', () {
     final request = RequestOptions(path: '/enrollments');
     final error = DioException(

@@ -40,6 +40,13 @@ class University {
         id: json['id'] as String,
         name: json['name'] as String,
       );
+
+  // Compared by id so a filter matches the same university from another list.
+  @override
+  bool operator ==(Object other) => other is University && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class UniversityEmail {

@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
-import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../chat/chat_providers.dart';
-import '../profile/studies_card.dart';
+import '../auth/session_controller.dart';
+import '../profile/profile_view.dart';
 import 'discover_providers.dart';
 import 'models.dart';
 
@@ -81,6 +81,9 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   Widget build(BuildContext context) {
     final profile = ref.watch(studentProfileProvider(id));
     final student = profile.value;
+    final myInterests = {
+      for (final interest in ref.watch(sessionProvider).value?.interests ?? <String>[]) interest.toLowerCase(),
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -96,7 +99,6 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: student == null ? null : _MessageBar(student: student, busy: _busy, onMessage: _message),
       body: profile.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -121,122 +123,34 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
             ),
           ),
         ),
-        data: (student) => _ProfileBody(student: student),
-      ),
-    );
-  }
-}
-
-class _MessageBar extends StatelessWidget {
-  const _MessageBar({required this.student, required this.busy, required this.onMessage});
-
-  final StudentProfile student;
-  final bool busy;
-  final VoidCallback onMessage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final reason = student.isBlocked
-        ? 'You blocked ${student.displayName}. Unblock them from the menu to message them.'
-        : '${student.displayName} isn\'t accepting messages from you.';
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: student.canMessage
-            ? FilledButton.icon(
-                onPressed: busy ? null : onMessage,
-                icon: busy ? const ButtonSpinner() : const Icon(Icons.chat_bubble_outline),
-                label: const Text('Message'),
-              )
-            : Text(
-                reason,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        data: (student) => ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: ProfileView(
+                  displayName: student.displayName,
+                  avatarUrl: student.avatarUrl,
+                  isStudent: student.isStudent,
+                  bio: student.bio,
+                  interests: student.interests,
+                  enrollment: student.currentEnrollment,
+                  sharedInterests: myInterests,
+                  // No button at all when they can't be messaged; explaining why reads as a rejection.
+                  action: student.canMessage
+                      ? FilledButton.icon(
+                          onPressed: _busy ? null : _message,
+                          icon: _busy ? const ButtonSpinner() : const Icon(Icons.chat_bubble_outline),
+                          label: const Text('Message'),
+                        )
+                      : null,
+                ),
               ),
-      ),
-    );
-  }
-}
-
-class _ProfileBody extends StatelessWidget {
-  const _ProfileBody({required this.student});
-
-  final StudentProfile student;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final enrollment = student.currentEnrollment;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(child: UserAvatar(name: student.displayName, url: student.avatarUrl, radius: 48)),
-                const SizedBox(height: 16),
-                Text(student.displayName, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-                if (student.isStudent) ...[
-                  const SizedBox(height: 10),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(color: AppColors.sun, borderRadius: BorderRadius.circular(20)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.verified, size: 16, color: AppColors.ink),
-                          const SizedBox(width: 6),
-                          Text('Verified student', style: theme.textTheme.labelLarge?.copyWith(color: AppColors.ink)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                if (student.bio != null || student.interests.isNotEmpty) ...[
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('About', style: theme.textTheme.titleMedium),
-                          const SizedBox(height: 12),
-                          if (student.bio != null) Text(student.bio!, style: theme.textTheme.bodyLarge),
-                          if (student.bio != null && student.interests.isNotEmpty) const SizedBox(height: 16),
-                          if (student.interests.isNotEmpty)
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final interest in student.interests)
-                                  Chip(
-                                    label: Text(interest),
-                                    backgroundColor: theme.colorScheme.secondaryContainer,
-                                    labelStyle: TextStyle(color: theme.colorScheme.onSecondaryContainer),
-                                    side: BorderSide.none,
-                                  ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                if (enrollment != null) StudiesCard(enrollment: enrollment),
-              ],
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
