@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/widgets/brand.dart';
 import 'session_controller.dart';
 
 class SplashScreen extends ConsumerWidget {
@@ -13,22 +14,25 @@ class SplashScreen extends ConsumerWidget {
 
     return Scaffold(
       body: Center(
-        child: session.hasError
-            ? Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(ApiException.from(session.error!).message, textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => ref.invalidate(sessionProvider),
-                      child: const Text('Try again'),
-                    ),
-                  ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AppLogo(),
+              const SizedBox(height: 32),
+              if (session.hasError) ...[
+                Text(ApiException.from(session.error!).message, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => ref.invalidate(sessionProvider),
+                  child: const Text('Try again'),
                 ),
-              )
-            : const CircularProgressIndicator(),
+              ] else
+                const CircularProgressIndicator(),
+            ],
+          ),
+        ),
       ),
     );
   }

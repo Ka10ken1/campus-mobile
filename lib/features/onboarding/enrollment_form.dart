@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/async_action.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/brand.dart';
+import '../../core/widgets/error_banner.dart';
 import '../auth/session_controller.dart';
 import 'models.dart';
 import 'onboarding_providers.dart';
+
+final _yearFormatters = [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)];
 
 class EnrollmentForm extends ConsumerStatefulWidget {
   const EnrollmentForm({super.key, required this.verifiedEmails});
@@ -15,14 +22,12 @@ class EnrollmentForm extends ConsumerStatefulWidget {
   ConsumerState<EnrollmentForm> createState() => _EnrollmentFormState();
 }
 
-class _EnrollmentFormState extends ConsumerState<EnrollmentForm> {
+class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActionState<EnrollmentForm> {
   late UniversityEmail _email = widget.verifiedEmails.first;
   FieldOfStudy? _field;
   DegreeLevel _degree = DegreeLevel.bachelor;
   final _startYear = TextEditingController(text: DateTime.now().year.toString());
   final _graduationYear = TextEditingController();
-  bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -48,17 +53,9 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> {
       problem = 'Graduation can\'t be before the start year.';
     }
 
-    if (problem != null) {
-      setState(() => _error = problem);
-      return;
-    }
+    if (problem != null) return showError(problem);
 
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-
-    try {
+    await runAction(() async {
       await ref.read(onboardingRepositoryProvider).createEnrollment(
             universityEmailId: _email.id,
             fieldOfStudyId: _field!.id,
@@ -66,46 +63,58 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> {
             startYear: startYear!,
             expectedGraduationYear: graduationYear,
           );
-      // The router sends the user to their profile once they count as a student.
+      // The router sends the user to their profile once they have an active enrollment.
       await ref.read(sessionProvider.notifier).reload();
-    } catch (e) {
-      if (mounted) setState(() => _error = ApiException.from(e).message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final fields = ref.watch(fieldsOfStudyProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.verifiedEmails.length > 1) ...[
+        if (widget.verifiedEmails.length > 1)
           DropdownButtonFormField<UniversityEmail>(
             initialValue: _email,
-            decoration: const InputDecoration(labelText: 'University', border: OutlineInputBorder()),
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'University', prefixIcon: Icon(Icons.school_outlined)),
             items: [
               for (final email in widget.verifiedEmails)
                 DropdownMenuItem(value: email, child: Text(email.universityName)),
             ],
             onChanged: (value) => setState(() => _email = value ?? _email),
+          )
+        else
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              leading: IconBadge(
+                icon: Icons.school_outlined,
+                background: scheme.primaryContainer,
+                foreground: scheme.onPrimaryContainer,
+              ),
+              title: Text(_email.universityName),
+              subtitle: Text(_email.email),
+              trailing: const Icon(Icons.verified, color: AppColors.mint),
+            ),
           ),
-          const SizedBox(height: 16),
-        ] else ...[
-          Text(_email.universityName, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 16),
-        ],
+        const SizedBox(height: 16),
         fields.when(
           data: (items) => DropdownButtonFormField<FieldOfStudy>(
             initialValue: _field,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Field of study', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Field of study', prefixIcon: Icon(Icons.menu_book_outlined)),
             items: [for (final field in items) DropdownMenuItem(value: field, child: Text(field.name))],
             onChanged: (value) => setState(() => _field = value),
           ),
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          ),
           error: (e, _) => Column(
             children: [
               Text(ApiException.from(e).message),
@@ -113,20 +122,24 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
+        Text('Degree', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
         SegmentedButton<DegreeLevel>(
+          showSelectedIcon: false,
           segments: [for (final level in DegreeLevel.values) ButtonSegment(value: level, label: Text(level.label))],
           selected: {_degree},
           onSelectionChanged: (selection) => setState(() => _degree = selection.first),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _startYear,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Start year', border: OutlineInputBorder()),
+                inputFormatters: _yearFormatters,
+                decoration: const InputDecoration(labelText: 'Start year'),
               ),
             ),
             const SizedBox(width: 12),
@@ -134,21 +147,20 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> {
               child: TextField(
                 controller: _graduationYear,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Graduation (optional)', border: OutlineInputBorder()),
+                inputFormatters: _yearFormatters,
+                decoration: const InputDecoration(labelText: 'Graduation (optional)'),
               ),
             ),
           ],
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (error != null) ...[
+          const SizedBox(height: 16),
+          ErrorBanner(message: error!),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Continue'),
+          onPressed: busy ? null : _submit,
+          child: busy ? const ButtonSpinner() : const Text('Continue'),
         ),
       ],
     );

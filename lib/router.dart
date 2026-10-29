@@ -6,7 +6,9 @@ import 'features/auth/login_screen.dart';
 import 'features/auth/session_controller.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/profile/edit_profile_screen.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/profile/settings_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -27,13 +29,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       // isStudent only means a university email is verified; the profile needs an active enrollment.
       final target = user == null ? '/login' : (user.currentEnrollment != null ? '/profile' : '/onboarding');
 
-      return location == target ? null : target;
+      // Pages nested under the target (e.g. /profile/edit) are allowed too.
+      return location == target || location.startsWith('$target/') ? null : target;
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
-      GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+      GoRoute(
+        path: '/profile',
+        builder: (_, _) => const ProfileScreen(),
+        routes: [
+          GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
+          GoRoute(path: 'settings', builder: (_, _) => const SettingsScreen()),
+        ],
+      ),
     ],
   );
 });

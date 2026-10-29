@@ -21,6 +21,13 @@ class FieldOfStudy {
         id: json['id'] as String,
         name: json['name'] as String,
       );
+
+  // Compared by id so a refetched list still matches the dropdown's current selection.
+  @override
+  bool operator ==(Object other) => other is FieldOfStudy && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class University {
@@ -54,6 +61,13 @@ class UniversityEmail {
         universityName: json['universityName'] as String,
         isVerified: json['isVerified'] as bool,
       );
+
+  // Compared by id so a refetched list still matches the dropdown's current selection.
+  @override
+  bool operator ==(Object other) => other is UniversityEmail && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class Enrollment {
