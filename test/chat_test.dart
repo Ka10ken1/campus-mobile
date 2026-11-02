@@ -19,7 +19,9 @@ void main() {
       'createdAt': '2026-10-28T10:00:00+00:00',
     });
 
-    expect(conversation.otherUser.displayName, 'Nino');
+    expect(conversation.otherUser!.displayName, 'Nino');
+    expect(conversation.isGroup, isFalse);
+    expect(conversation.title, 'Nino');
     expect(conversation.lastMessage!.body, 'Hi!');
     expect(conversation.unreadCount, 2);
     expect(conversation.lastActivity, conversation.lastMessage!.createdAt);

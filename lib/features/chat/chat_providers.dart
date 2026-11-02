@@ -32,6 +32,15 @@ class OpenConversation extends Notifier<String?> {
   }
 }
 
+/// Fires when someone adds me to a group while the app is open.
+final addedToGroupProvider = Provider<StreamController<Conversation>>((ref) {
+  final controller = StreamController<Conversation>.broadcast();
+
+  ref.onDispose(controller.close);
+
+  return controller;
+});
+
 final conversationsProvider = AsyncNotifierProvider<ConversationsController, List<Conversation>>(
   ConversationsController.new,
 );
@@ -57,6 +66,7 @@ class ConversationsController extends AsyncNotifier<List<Conversation>> {
     final subscriptions = [
       realtime.messages.listen((message) => _onMessage(message, userId)),
       realtime.reads.listen((read) => _onRead(read, userId)),
+      realtime.groupChanged.listen((_) => _onGroupChanged()),
       realtime.resynced.listen((_) => refresh()),
     ];
 
@@ -74,6 +84,20 @@ class ConversationsController extends AsyncNotifier<List<Conversation>> {
 
     // Keep showing the old list if a background refresh fails.
     if (conversations.hasValue || !state.hasValue) state = conversations;
+  }
+
+  Future<void> _onGroupChanged() async {
+    final before = state.value?.map((x) => x.id).toSet();
+
+    await refresh();
+
+    if (before == null) return;
+
+    for (final conversation in state.value ?? <Conversation>[]) {
+      if (conversation.isGroup && !before.contains(conversation.id)) {
+        ref.read(addedToGroupProvider).add(conversation);
+      }
+    }
   }
 
   /// Clears the unread badge locally right away; the read endpoint is called by the chat screen.

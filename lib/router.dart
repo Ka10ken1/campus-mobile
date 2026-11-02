@@ -11,6 +11,9 @@ import 'features/chat/chats_screen.dart';
 import 'features/connections/connections_screen.dart';
 import 'features/discover/discover_screen.dart';
 import 'features/discover/student_profile_screen.dart';
+import 'features/groups/add_members_screen.dart';
+import 'features/groups/create_group_screen.dart';
+import 'features/groups/group_info_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/profile/edit_profile_screen.dart';
@@ -79,9 +82,28 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, _) => const ChatsScreen(),
                 routes: [
                   GoRoute(
+                    path: 'new-group',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, _) => const CreateGroupScreen(),
+                  ),
+                  GoRoute(
                     path: ':id',
                     parentNavigatorKey: _rootNavigatorKey,
                     builder: (_, state) => ChatScreen(conversationId: state.pathParameters['id']!),
+                    routes: [
+                      GoRoute(
+                        path: 'group',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, state) => GroupInfoScreen(groupId: state.pathParameters['id']!),
+                        routes: [
+                          GoRoute(
+                            path: 'add',
+                            parentNavigatorKey: _rootNavigatorKey,
+                            builder: (_, state) => AddMembersScreen(groupId: state.pathParameters['id']!),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),
