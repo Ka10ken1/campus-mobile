@@ -41,23 +41,39 @@ class ChatMessage {
 class Conversation {
   const Conversation({
     required this.id,
-    required this.otherUser,
     required this.unreadCount,
     required this.createdAt,
+    this.isGroup = false,
+    this.name,
+    this.description,
+    this.memberCount = 2,
+    this.otherUser,
     this.lastMessage,
   });
 
   final String id;
-  final ChatUser otherUser;
+  final bool isGroup;
+  final String? name;
+  final String? description;
+  final int memberCount;
+
+  /// Only set for direct chats.
+  final ChatUser? otherUser;
   final ChatMessage? lastMessage;
   final int unreadCount;
   final DateTime createdAt;
+
+  String get title => isGroup ? (name ?? 'Group') : (otherUser?.displayName ?? '');
 
   DateTime get lastActivity => lastMessage?.createdAt ?? createdAt;
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
         id: json['id'] as String,
-        otherUser: ChatUser.fromJson(json['otherUser'] as Map<String, dynamic>),
+        isGroup: json['type'] == 'Group',
+        name: json['name'] as String?,
+        description: json['description'] as String?,
+        memberCount: json['memberCount'] as int? ?? 2,
+        otherUser: json['otherUser'] == null ? null : ChatUser.fromJson(json['otherUser'] as Map<String, dynamic>),
         lastMessage: json['lastMessage'] == null
             ? null
             : ChatMessage.fromJson(json['lastMessage'] as Map<String, dynamic>),
@@ -67,6 +83,10 @@ class Conversation {
 
   Conversation copyWith({ChatMessage? lastMessage, int? unreadCount}) => Conversation(
         id: id,
+        isGroup: isGroup,
+        name: name,
+        description: description,
+        memberCount: memberCount,
         otherUser: otherUser,
         lastMessage: lastMessage ?? this.lastMessage,
         unreadCount: unreadCount ?? this.unreadCount,

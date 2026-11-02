@@ -17,6 +17,7 @@ class ChatRealtime {
   final _reads = StreamController<ConversationRead>.broadcast();
   final _requestReceived = StreamController<ConnectionEvent>.broadcast();
   final _requestAccepted = StreamController<ConnectionEvent>.broadcast();
+  final _groupChanged = StreamController<String>.broadcast();
   final _resynced = StreamController<void>.broadcast();
 
   HubConnection? _connection;
@@ -33,6 +34,9 @@ class ChatRealtime {
 
   /// Someone accepted my connection request; [ConnectionEvent.userId] is who accepted.
   Stream<ConnectionEvent> get connectionRequestAccepted => _requestAccepted.stream;
+
+  /// A group I'm in (or was just removed from) was created, changed or deleted; carries its conversation id.
+  Stream<String> get groupChanged => _groupChanged.stream;
 
   /// Fires after the connection comes back, since events may have been missed while it was down.
   Stream<void> get resynced => _resynced.stream;
@@ -52,6 +56,9 @@ class ChatRealtime {
     });
     connection.on('ConversationRead', (args) {
       _reads.add(ConversationRead.fromJson(args!.first as Map<String, dynamic>));
+    });
+    connection.on('GroupChanged', (args) {
+      _groupChanged.add(args!.first as String);
     });
     connection.on('ConnectionRequestReceived', (args) {
       _requestReceived.add(ConnectionEvent.fromJson(args!.first as Map<String, dynamic>));

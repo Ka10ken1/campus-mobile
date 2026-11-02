@@ -5,17 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
+import '../groups/groups_providers.dart';
+import '../groups/models.dart';
 import 'chat_providers.dart';
 import 'icebreaker.dart';
 import 'models.dart';
 import 'time_format.dart';
 
-final _conversationProvider = FutureProvider.autoDispose.family<Conversation, String>(
-  (ref, id) => ref.watch(chatRepositoryProvider).getConversation(id),
-);
+final _conversationProvider = FutureProvider.autoDispose.family<Conversation, String>((ref, id) {
+  final realtime = ref.watch(chatRealtimeProvider);
+
+  invalidateWhen(ref, [realtime.groupChanged.where((changed) => changed == id)]);
+
+  return ref.watch(chatRepositoryProvider).getConversation(id);
+});
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -199,25 +206,64 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final conversation = ref.watch(_conversationProvider(widget.conversationId));
+    final conversationAsync = ref.watch(_conversationProvider(widget.conversationId));
+    final conversation = conversationAsync.value;
     final myId = ref.watch(sessionProvider).value?.id;
-    final otherUser = conversation.value?.otherUser;
+    final otherUser = conversation?.otherUser;
+    final isGroup = conversation?.isGroup ?? false;
+    final group = isGroup ? ref.watch(groupProvider(widget.conversationId)).value : null;
+    // A group that answers 404 is one I was removed from or that was deleted.
+    final removed = isGroup && conversationAsync.hasError && ApiException.from(conversationAsync.error!).statusCode == 404;
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: otherUser == null
+        title: conversation == null
             ? null
-            : InkWell(
-                onTap: otherUser.isDeactivated ? null : () => context.push('/discover/${otherUser.id}'),
-                child: Row(
-                  children: [
-                    UserAvatar(name: otherUser.displayName, url: otherUser.avatarUrl, radius: 18),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(otherUser.displayName, overflow: TextOverflow.ellipsis)),
-                  ],
-                ),
-              ),
+            : isGroup
+                ? InkWell(
+                    onTap: () => context.push('/chats/${widget.conversationId}/group'),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                          child: Icon(
+                            Icons.groups_2_outlined,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(conversation.title, overflow: TextOverflow.ellipsis),
+                              Text(
+                                '${conversation.memberCount} members',
+                                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : otherUser == null
+                    ? null
+                    : InkWell(
+                        onTap: otherUser.isDeactivated ? null : () => context.push('/discover/${otherUser.id}'),
+                        child: Row(
+                          children: [
+                            UserAvatar(name: otherUser.displayName, url: otherUser.avatarUrl, radius: 18),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(otherUser.displayName, overflow: TextOverflow.ellipsis)),
+                          ],
+                        ),
+                      ),
       ),
       body: SafeArea(
         child: Column(
@@ -225,7 +271,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Expanded(
               child: Stack(
                 children: [
-                  Positioned.fill(child: _buildMessages(myId, otherUser)),
+                  Positioned.fill(child: _buildMessages(myId, conversation, group)),
                   if (_awayFromLatest)
                     Positioned(
                       right: 16,
@@ -235,7 +281,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ],
               ),
             ),
-            if (otherUser?.isDeactivated ?? false)
+            if (removed)
+              const _Notice(text: 'You\'re no longer in this group.')
+            else if (otherUser?.isDeactivated ?? false)
               const _Notice(text: 'This account is deactivated. You can\'t reply.')
             else
               _Composer(controller: _input, focusNode: _inputFocus, sending: _sending, onSend: _send),
@@ -245,7 +293,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildMessages(String? myId, ChatUser? otherUser) {
+  Widget _buildMessages(String? myId, Conversation? conversation, GroupDetail? group) {
     if (_messages.isEmpty && _error != null) {
       return Center(
         child: Padding(
@@ -263,7 +311,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     if (_messages.isEmpty) {
-      if (!_loadedOnce || otherUser == null) return const Center(child: CircularProgressIndicator());
+      if (!_loadedOnce || conversation == null) return const Center(child: CircularProgressIndicator());
+
+      final otherUser = conversation.otherUser;
+
+      if (otherUser == null) return _EmptyGroup(name: conversation.title);
 
       return Icebreaker(otherUser: otherUser, onStarter: _useStarter);
     }
@@ -292,7 +344,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             if (startsDay) _DaySeparator(day: message.createdAt),
             Padding(
               padding: EdgeInsets.only(top: startsGroup ? 10 : 2),
-              child: _Bubble(message: message, mine: message.senderId == myId),
+              child: _Bubble(
+                message: message,
+                mine: message.senderId == myId,
+                senderName: group != null && message.senderId != myId && startsGroup
+                    ? group.memberNames[message.senderId] ?? 'Former member'
+                    : null,
+              ),
             ),
           ],
         );
@@ -302,10 +360,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.mine});
+  const _Bubble({required this.message, required this.mine, this.senderName});
 
   final ChatMessage message;
   final bool mine;
+  final String? senderName;
 
   @override
   Widget build(BuildContext context) {
@@ -331,6 +390,21 @@ class _Bubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              if (senderName != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      senderName!,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: AppColors.iris,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               Align(
                 alignment: Alignment.centerLeft,
                 widthFactor: 1,
@@ -466,6 +540,37 @@ class _Notice extends StatelessWidget {
         text,
         textAlign: TextAlign.center,
         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+class _EmptyGroup extends StatelessWidget {
+  const _EmptyGroup({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.groups_2_outlined, size: 56, color: theme.colorScheme.primary),
+            const SizedBox(height: 16),
+            Text('Say hi to $name', textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              'Everyone in the group will see your message.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
       ),
     );
   }

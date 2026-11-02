@@ -35,7 +35,16 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     final myId = ref.watch(sessionProvider).value?.id;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Chats')),
+      appBar: AppBar(
+        title: const Text('Chats'),
+        actions: [
+          IconButton(
+            tooltip: 'New group',
+            icon: const Icon(Icons.group_add_outlined),
+            onPressed: () => context.push('/chats/new-group'),
+          ),
+        ],
+      ),
       body: conversations.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -58,7 +67,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
           final query = _query.trim().toLowerCase();
           final visible = query.isEmpty
               ? items
-              : items.where((x) => x.otherUser.displayName.toLowerCase().contains(query)).toList();
+              : items.where((x) => x.title.toLowerCase().contains(query)).toList();
 
           return RefreshIndicator(
             onRefresh: () => ref.read(conversationsProvider.notifier).refresh(),
@@ -111,6 +120,7 @@ class _ConversationTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final user = conversation.otherUser;
+    final isDeactivated = user?.isDeactivated ?? false;
     final lastMessage = conversation.lastMessage;
     final unread = conversation.unreadCount > 0;
     final preview = lastMessage == null
@@ -124,7 +134,7 @@ class _ConversationTile extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       leading: Opacity(
-        opacity: user.isDeactivated ? 0.5 : 1,
+        opacity: isDeactivated ? 0.5 : 1,
         // Unread chats get a ring so they stand out while scanning the list.
         child: Container(
           padding: const EdgeInsets.all(2),
@@ -132,15 +142,21 @@ class _ConversationTile extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: unread ? scheme.primary : Colors.transparent, width: 2.5),
           ),
-          child: UserAvatar(name: user.displayName, url: user.avatarUrl, radius: 24),
+          child: user == null
+              ? CircleAvatar(
+                  radius: 24,
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(Icons.groups_2_outlined, color: scheme.onPrimaryContainer),
+                )
+              : UserAvatar(name: user.displayName, url: user.avatarUrl, radius: 24),
         ),
       ),
       title: Text(
-        user.displayName,
+        conversation.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.titleMedium?.copyWith(
-          color: user.isDeactivated ? scheme.onSurfaceVariant : null,
+          color: isDeactivated ? scheme.onSurfaceVariant : null,
           fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
         ),
       ),
