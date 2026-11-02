@@ -6,6 +6,8 @@ import '../../core/api_exception.dart';
 import '../../core/widgets/brand.dart';
 import '../chat/chat_providers.dart';
 import '../auth/session_controller.dart';
+import '../connections/connections_providers.dart';
+import '../connections/models.dart';
 import '../profile/profile_view.dart';
 import 'discover_providers.dart';
 import 'models.dart';
@@ -44,6 +46,89 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
         if (mounted) context.push('/chats/${conversation.id}');
       });
 
+  Future<void> _connection(Future<void> Function() action) => _run(() async {
+        await action();
+        refreshConnections(ref, profileId: id);
+      });
+
+  Future<void> _removeConnection(StudentProfile student) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove ${student.displayName}?'),
+        content: const Text('You\'ll no longer be connected. You can send a new request later.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await _connection(() => ref.read(connectionsRepositoryProvider).removeConnection(id));
+  }
+
+  Widget? _actions(StudentProfile student) {
+    final connections = ref.read(connectionsRepositoryProvider);
+    final connection = student.connection;
+
+    final messageButton = !student.canMessage
+        ? null
+        : connection == null
+            ? OutlinedButton.icon(
+                onPressed: _busy ? null : _message,
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('Message'),
+              )
+            : FilledButton.icon(
+                onPressed: _busy ? null : _message,
+                icon: _busy ? const ButtonSpinner() : const Icon(Icons.chat_bubble_outline),
+                label: const Text('Message'),
+              );
+
+    final connectionAction = switch (connection) {
+      null => FilledButton.icon(
+          onPressed: _busy ? null : () => _connection(() => connections.sendRequest(id)),
+          icon: _busy ? const ButtonSpinner() : const Icon(Icons.person_add_alt_1_outlined),
+          label: const Text('Connect'),
+        ),
+      ProfileConnection(isAccepted: true) => null,
+      ProfileConnection(isIncoming: true) => Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _busy ? null : () => _connection(() => connections.decline(connection.requestId)),
+                child: const Text('Decline'),
+              ),
+            ),
+            Expanded(
+              child: FilledButton(
+                onPressed: _busy ? null : () => _connection(() => connections.accept(connection.requestId)),
+                child: const Text('Accept'),
+              ),
+            ),
+          ],
+        ),
+      ProfileConnection() => OutlinedButton.icon(
+          onPressed: _busy ? null : () => _connection(() => connections.cancel(connection.requestId)),
+          icon: const Icon(Icons.schedule),
+          label: const Text('Request sent · Cancel'),
+        ),
+    };
+
+    final buttons = <Widget>[?connectionAction, ?messageButton];
+
+    if (buttons.isEmpty) return null;
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: buttons);
+  }
+
   Future<void> _block(StudentProfile student) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -68,7 +153,7 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
 
     await _run(() async {
       await ref.read(chatRepositoryProvider).block(id);
-      ref.invalidate(studentProfileProvider(id));
+      refreshConnections(ref, profileId: id);
     });
   }
 
@@ -92,6 +177,8 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
             PopupMenuButton<void>(
               enabled: !_busy,
               itemBuilder: (_) => [
+                if (student.connection?.isAccepted ?? false)
+                  PopupMenuItem(onTap: () => _removeConnection(student), child: const Text('Remove connection')),
                 student.isBlocked
                     ? PopupMenuItem(onTap: _unblock, child: const Text('Unblock'))
                     : PopupMenuItem(onTap: () => _block(student), child: const Text('Block')),
@@ -137,14 +224,7 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                   interests: student.interests,
                   enrollment: student.currentEnrollment,
                   sharedInterests: myInterests,
-                  // No button at all when they can't be messaged; explaining why reads as a rejection.
-                  action: student.canMessage
-                      ? FilledButton.icon(
-                          onPressed: _busy ? null : _message,
-                          icon: _busy ? const ButtonSpinner() : const Icon(Icons.chat_bubble_outline),
-                          label: const Text('Message'),
-                        )
-                      : null,
+                  action: student.isBlocked ? null : _actions(student),
                 ),
               ),
             ),

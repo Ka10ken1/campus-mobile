@@ -8,6 +8,7 @@ import 'features/auth/splash_screen.dart';
 import 'features/chat/blocked_users_screen.dart';
 import 'features/chat/chat_screen.dart';
 import 'features/chat/chats_screen.dart';
+import 'features/connections/connections_screen.dart';
 import 'features/discover/discover_screen.dart';
 import 'features/discover/student_profile_screen.dart';
 import 'features/home/home_shell.dart';
@@ -96,6 +97,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'edit',
                     parentNavigatorKey: _rootNavigatorKey,
                     builder: (_, _) => const EditProfileScreen(),
+                  ),
+                  GoRoute(
+                    path: 'connections',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, _) => const ConnectionsScreen(),
                   ),
                   GoRoute(
                     path: 'settings',
