@@ -8,6 +8,8 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
+import '../connections/connections_providers.dart';
+import '../connections/connections_screen.dart';
 import '../onboarding/models.dart';
 import 'discover_providers.dart';
 import 'filter_sheet.dart';
@@ -117,7 +119,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     final me = ref.watch(sessionProvider).value?.currentEnrollment;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Discover')),
+      appBar: AppBar(title: const Text('Discover'), actions: const [ConnectionsButton()]),
       body: Column(
         children: [
           Padding(
@@ -284,7 +286,7 @@ class _QuickFilters extends StatelessWidget {
   }
 }
 
-class _StudentCard extends StatelessWidget {
+class _StudentCard extends ConsumerWidget {
   const _StudentCard({required this.student, required this.me, required this.onTap});
 
   final StudentSummary student;
@@ -292,10 +294,11 @@ class _StudentCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final isConnected = ref.watch(connectedUserIdsProvider.select((ids) => ids.contains(student.id)));
     final sameUniversity = student.university == me?.university;
     final sameField = student.fieldOfStudy == me?.fieldOfStudy;
 
@@ -319,12 +322,18 @@ class _StudentCard extends StatelessWidget {
                     Text('${student.degreeLevel.label} · ${student.fieldOfStudy.name}', style: muted),
                     // Your own university is implied by its tag below, so only others are spelled out.
                     if (!sameUniversity) Text(student.university.name, style: muted),
-                    if (sameUniversity || sameField || student.sharedInterests.isNotEmpty) ...[
+                    if (isConnected || sameUniversity || sameField || student.sharedInterests.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
+                          if (isConnected)
+                            _Tag(
+                              label: '✓ Connected',
+                              background: scheme.tertiaryContainer,
+                              foreground: scheme.onTertiaryContainer,
+                            ),
                           if (sameUniversity)
                             const _Tag(
                               label: 'Your university',

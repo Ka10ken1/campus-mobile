@@ -4,6 +4,7 @@ import 'package:signalr_netcore/signalr_client.dart';
 
 import '../../core/api_client.dart';
 import '../../core/config.dart';
+import '../connections/models.dart';
 import 'models.dart';
 
 /// The live connection to the API's chat hub. It only listens; sending goes through REST.
@@ -14,6 +15,8 @@ class ChatRealtime {
 
   final _messages = StreamController<ChatMessage>.broadcast();
   final _reads = StreamController<ConversationRead>.broadcast();
+  final _requestReceived = StreamController<ConnectionEvent>.broadcast();
+  final _requestAccepted = StreamController<ConnectionEvent>.broadcast();
   final _resynced = StreamController<void>.broadcast();
 
   HubConnection? _connection;
@@ -24,6 +27,12 @@ class ChatRealtime {
   Stream<ChatMessage> get messages => _messages.stream;
 
   Stream<ConversationRead> get reads => _reads.stream;
+
+  /// Someone sent me a connection request; [ConnectionEvent.userId] is the sender.
+  Stream<ConnectionEvent> get connectionRequestReceived => _requestReceived.stream;
+
+  /// Someone accepted my connection request; [ConnectionEvent.userId] is who accepted.
+  Stream<ConnectionEvent> get connectionRequestAccepted => _requestAccepted.stream;
 
   /// Fires after the connection comes back, since events may have been missed while it was down.
   Stream<void> get resynced => _resynced.stream;
@@ -43,6 +52,12 @@ class ChatRealtime {
     });
     connection.on('ConversationRead', (args) {
       _reads.add(ConversationRead.fromJson(args!.first as Map<String, dynamic>));
+    });
+    connection.on('ConnectionRequestReceived', (args) {
+      _requestReceived.add(ConnectionEvent.fromJson(args!.first as Map<String, dynamic>));
+    });
+    connection.on('ConnectionRequestAccepted', (args) {
+      _requestAccepted.add(ConnectionEvent.fromJson(args!.first as Map<String, dynamic>));
     });
     connection.onreconnected(({connectionId}) => _resynced.add(null));
     // The built-in reconnect gives up after its last delay; keep trying slowly after that.

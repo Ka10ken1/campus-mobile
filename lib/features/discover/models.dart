@@ -1,3 +1,4 @@
+import '../connections/models.dart';
 import '../onboarding/models.dart';
 
 class PagedResult<T> {
@@ -113,6 +114,7 @@ class StudentProfile {
     required this.isStudent,
     required this.isBlocked,
     required this.canMessage,
+    this.connection,
     this.avatarUrl,
     this.bio,
     this.currentEnrollment,
@@ -129,6 +131,7 @@ class StudentProfile {
   /// I blocked them.
   final bool isBlocked;
   final bool canMessage;
+  final ProfileConnection? connection;
 
   factory StudentProfile.fromJson(Map<String, dynamic> json) => StudentProfile(
         id: json['id'] as String,
@@ -142,5 +145,8 @@ class StudentProfile {
             : Enrollment.fromJson(json['currentEnrollment'] as Map<String, dynamic>),
         isBlocked: json['isBlocked'] as bool? ?? false,
         canMessage: json['canMessage'] as bool,
+        connection: json['connection'] == null
+            ? null
+            : ProfileConnection.fromJson(json['connection'] as Map<String, dynamic>),
       );
 }

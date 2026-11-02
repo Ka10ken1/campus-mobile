@@ -11,7 +11,7 @@ class AppConfig {
 
     // The Android emulator reaches the host machine at 10.0.2.2.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5070';
+      return 'http://localhost:5070';
     }
 
     return 'http://localhost:5070';
