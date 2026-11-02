@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_exception.dart';
 import '../../core/widgets/brand.dart';
 import '../chat/chat_providers.dart';
+import '../connections/connections_providers.dart';
 import 'connection_picker.dart';
 import 'groups_providers.dart';
 
@@ -63,9 +64,45 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final canCreate = !_creating && _name.text.trim().isNotEmpty && _selected.isNotEmpty;
+    final chosen = [
+      for (final connection in ref.watch(connectionsProvider).value ?? const [])
+        if (_selected.contains(connection.userId)) connection,
+    ];
 
     return Scaffold(
       appBar: AppBar(title: const Text('New group')),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: canCreate ? _create : null,
+                    child: _creating
+                        ? const ButtonSpinner()
+                        : Text(
+                            _selected.isEmpty
+                                ? 'Create group'
+                                : _selected.length == 1
+                                    ? 'Create group with 1 person'
+                                    : 'Create group with ${_selected.length} people',
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -93,19 +130,47 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                       decoration: const InputDecoration(labelText: 'Description (optional)', counterText: ''),
                     ),
                     const SizedBox(height: 24),
-                    Text('Add people', style: theme.textTheme.titleMedium),
+                    Row(
+                      children: [
+                        const Expanded(child: SectionLabel('Add people')),
+                        Text(
+                          '${_selected.length} selected · only your connections',
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                    if (chosen.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 40,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: chosen.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final connection = chosen[index];
+
+                            return InputChip(
+                              avatar: UserAvatar(
+                                name: connection.displayName,
+                                url: connection.avatarUrl,
+                                radius: 14,
+                              ),
+                              label: Text(connection.displayName.split(' ').first),
+                              backgroundColor: theme.colorScheme.primaryContainer,
+                              labelStyle: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                              onDeleted: () => _toggle(connection.userId),
+                              deleteButtonTooltipMessage: 'Remove ${connection.displayName}',
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
-                    Text(
-                      'Only people you\'re connected with. ${_selected.length} selected.',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 8),
                     ConnectionPicker(selected: _selected, onToggle: _toggle, maxSelected: _maxMembers),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: canCreate ? _create : null,
-                      child: _creating ? const ButtonSpinner() : const Text('Create group'),
-                    ),
                   ],
                 ),
               ),

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../chat/time_format.dart';
 import 'connections_providers.dart';
 
 class ConnectionsButton extends ConsumerWidget {
@@ -16,7 +18,17 @@ class ConnectionsButton extends ConsumerWidget {
     return IconButton(
       tooltip: 'Connections',
       onPressed: () => context.push('/profile/connections'),
-      icon: Badge(isLabelVisible: pending > 0, label: Text('$pending'), child: const Icon(Icons.people_outline)),
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white,
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+        fixedSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      icon: Badge(
+        isLabelVisible: pending > 0,
+        label: Text('$pending'),
+        child: const Icon(Icons.people_outline),
+      ),
     );
   }
 }
@@ -28,27 +40,66 @@ class ConnectionsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(incomingRequestCountProvider);
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final connected = ref.watch(connectionsProvider).value?.length;
+    final sent = ref.watch(sentRequestsProvider).value?.length;
+
+    Widget count(int? value) =>
+        value == null ? const SizedBox.shrink() : Text(' $value', style: const TextStyle(fontWeight: FontWeight.w500));
+
     return DefaultTabController(
       length: 3,
+      initialIndex: pending > 0 ? 1 : 0,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Connections'),
-          bottom: TabBar(
-            tabs: [
-              const Tab(text: 'Connected'),
-              Tab(
-                child: Badge(
-                  isLabelVisible: pending > 0,
-                  label: Text('$pending'),
-                  offset: const Offset(12, -6),
-                  child: const Text('Received'),
+        appBar: AppBar(title: const Text('Connections')),
+        body: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(18)),
+              child: TabBar(
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 4, offset: const Offset(0, 1))],
                 ),
+                labelColor: AppColors.ink,
+                unselectedLabelColor: scheme.onSurfaceVariant,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                splashBorderRadius: BorderRadius.circular(14),
+                tabs: [
+                  Tab(
+                    height: 42,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Connected'), count(connected)]),
+                  ),
+                  Tab(
+                    height: 42,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Received'),
+                        if (pending > 0) ...[
+                          const SizedBox(width: 6),
+                          Badge(label: Text('$pending'), backgroundColor: scheme.primary),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Tab(
+                    height: 42,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Sent'), count(sent)]),
+                  ),
+                ],
               ),
-              const Tab(text: 'Sent'),
-            ],
-          ),
+            ),
+            const Expanded(child: TabBarView(children: [_ConnectedTab(), _ReceivedTab(), _SentTab()])),
+          ],
         ),
-        body: const TabBarView(children: [_ConnectedTab(), _ReceivedTab(), _SentTab()]),
       ),
     );
   }
@@ -101,17 +152,24 @@ class _ConnectedTab extends ConsumerWidget {
       itemBuilder: (context, connections, index) {
         final connection = connections[index];
 
-        return ListTile(
-          leading: UserAvatar(name: connection.displayName, url: connection.avatarUrl),
-          title: Text(connection.displayName),
-          onTap: () => context.push('/discover/${connection.userId}'),
-          trailing: PopupMenuButton<void>(
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                onTap: () => _remove(context, ref, connection.userId, connection.displayName),
-                child: const Text('Remove connection'),
-              ),
-            ],
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+            leading: UserAvatar(name: connection.displayName, url: connection.avatarUrl, radius: 26),
+            title: Text(connection.displayName, style: Theme.of(context).textTheme.titleMedium),
+            subtitle: Text('Connected ${formatChatListTime(connection.connectedAt)}'),
+            onTap: () => context.push('/discover/${connection.userId}'),
+            trailing: PopupMenuButton<void>(
+              itemBuilder: (_) => [
+                menuItem(
+                  icon: Icons.person_remove_outlined,
+                  label: 'Remove connection',
+                  destructive: true,
+                  onTap: () => _remove(context, ref, connection.userId, connection.displayName),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -134,24 +192,58 @@ class _ReceivedTab extends ConsumerWidget {
       itemBuilder: (context, requests, index) {
         final request = requests[index];
 
-        return ListTile(
-          leading: UserAvatar(name: request.displayName, url: request.avatarUrl),
-          title: Text(request.displayName),
-          onTap: () => context.push('/discover/${request.userId}'),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Decline',
-                icon: const Icon(Icons.close),
-                onPressed: () => _run(context, ref, () => repository.decline(request.id)),
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.push('/discover/${request.userId}'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      UserAvatar(name: request.displayName, url: request.avatarUrl, radius: 26),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(request.displayName, style: Theme.of(context).textTheme.titleMedium),
+                            Text(
+                              'Wants to connect · ${formatChatListTime(request.createdAt)}',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => _run(context, ref, () => repository.accept(request.id)),
+                          style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
+                          child: const Text('Accept'),
+                        ),
+                      ),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _run(context, ref, () => repository.decline(request.id)),
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
+                          child: const Text('Decline'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              IconButton.filled(
-                tooltip: 'Accept',
-                icon: const Icon(Icons.check),
-                onPressed: () => _run(context, ref, () => repository.accept(request.id)),
-              ),
-            ],
+            ),
           ),
         );
       },
@@ -174,13 +266,18 @@ class _SentTab extends ConsumerWidget {
       itemBuilder: (context, requests, index) {
         final request = requests[index];
 
-        return ListTile(
-          leading: UserAvatar(name: request.displayName, url: request.avatarUrl),
-          title: Text(request.displayName),
-          onTap: () => context.push('/discover/${request.userId}'),
-          trailing: TextButton(
-            onPressed: () => _run(context, ref, () => repository.cancel(request.id)),
-            child: const Text('Cancel'),
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+            leading: UserAvatar(name: request.displayName, url: request.avatarUrl, radius: 26),
+            title: Text(request.displayName, style: Theme.of(context).textTheme.titleMedium),
+            subtitle: Text('Requested ${formatChatListTime(request.createdAt)}'),
+            onTap: () => context.push('/discover/${request.userId}'),
+            trailing: TextButton(
+              onPressed: () => _run(context, ref, () => repository.cancel(request.id)),
+              child: const Text('Cancel'),
+            ),
           ),
         );
       },
@@ -233,9 +330,10 @@ class _AsyncList<T> extends StatelessWidget {
                 ),
               ),
             )
-          : ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               itemCount: itemCount(items),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) => itemBuilder(context, items, index),
             ),
     );

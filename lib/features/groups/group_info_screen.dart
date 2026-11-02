@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
 import '../chat/chat_providers.dart';
+import '../chat/time_format.dart';
 import 'groups_providers.dart';
 import 'models.dart';
 
@@ -225,35 +227,48 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: CircleAvatar(
-                        radius: 40,
-                        backgroundColor: scheme.primaryContainer,
-                        child: Icon(Icons.groups_2_outlined, size: 40, color: scheme.onPrimaryContainer),
-                      ),
+                    const Center(child: GroupAvatar(size: 84)),
+                    const SizedBox(height: 14),
+                    Text(
+                      group.name,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(fontSize: 28),
                     ),
-                    const SizedBox(height: 12),
-                    Text(group.name, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
                     if (group.description != null) ...[
                       const SizedBox(height: 6),
                       Text(
                         group.description!,
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ],
+                    const SizedBox(height: 6),
+                    Text(
+                      'Created ${formatDay(group.createdAt)} · ${group.members.length} members',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
                     const SizedBox(height: 24),
                     Row(
                       children: [
-                        Expanded(child: Text('${group.members.length} members', style: theme.textTheme.titleMedium)),
+                        const Expanded(child: SectionLabel('Members')),
                         if (group.isOwner)
-                          TextButton.icon(
+                          FilledButton.tonalIcon(
                             onPressed: _busy ? null : () => context.push('/chats/$id/group/add'),
-                            icon: const Icon(Icons.person_add_alt_1_outlined),
-                            label: const Text('Add'),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('Add people'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+                              shape: const StadiumBorder(),
+                              backgroundColor: scheme.primaryContainer,
+                              foregroundColor: AppColors.irisDeep,
+                              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                            ),
                           ),
                       ],
                     ),
+                    const SizedBox(height: 4),
                     for (final member in group.members)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -261,13 +276,20 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                           opacity: member.isDeactivated ? 0.5 : 1,
                           child: UserAvatar(name: member.displayName, url: member.avatarUrl),
                         ),
-                        title: Text(member.userId == myId ? '${member.displayName} (you)' : member.displayName),
+                        title: Text(
+                          member.userId == myId ? '${member.displayName} (you)' : member.displayName,
+                          style: theme.textTheme.titleMedium,
+                        ),
                         subtitle: member.isDeactivated ? const Text('Deactivated') : null,
                         onTap: member.userId == myId || member.isDeactivated
                             ? null
                             : () => context.push('/discover/${member.userId}'),
                         trailing: member.isOwner
-                            ? Chip(label: const Text('Owner'), visualDensity: VisualDensity.compact)
+                            ? InfoChip(
+                                label: 'Owner',
+                                background: scheme.secondaryContainer,
+                                foreground: scheme.onSecondaryContainer,
+                              )
                             : group.isOwner && member.userId != myId
                                 ? IconButton(
                                     tooltip: 'Remove',
@@ -282,15 +304,15 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                       icon: const Icon(Icons.logout),
                       label: const Text('Leave group'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: scheme.error,
-                        side: BorderSide(color: scheme.error.withValues(alpha: 0.4)),
+                        foregroundColor: AppColors.danger,
+                        side: const BorderSide(color: AppColors.dangerBorder, width: 2),
                       ),
                     ),
                     if (group.isOwner) ...[
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: _busy ? null : () => _delete(group),
-                        style: FilledButton.styleFrom(backgroundColor: scheme.error),
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                         child: _busy ? const ButtonSpinner() : const Text('Delete group'),
                       ),
                     ],

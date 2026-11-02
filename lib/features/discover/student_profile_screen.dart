@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../chat/chat_providers.dart';
 import '../auth/session_controller.dart';
@@ -126,6 +127,12 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
 
     if (buttons.isEmpty) return null;
 
+    final respondingToRequest = connection != null && !connection.isAccepted && connection.isIncoming;
+
+    if (buttons.length == 2 && !respondingToRequest) {
+      return Row(spacing: 10, children: [for (final button in buttons) Expanded(child: button)]);
+    }
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: buttons);
   }
 
@@ -162,70 +169,180 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
         ref.invalidate(studentProfileProvider(id));
       });
 
+  Widget _circleButton({required IconData icon, required String tooltip, required VoidCallback? onPressed}) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.ink,
+        fixedSize: const Size(44, 44),
+      ),
+      icon: Icon(icon),
+    );
+  }
+
+  Widget _topBar(StudentProfile? student) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Row(
+          children: [
+            _circleButton(icon: Icons.arrow_back, tooltip: 'Back', onPressed: () => context.pop()),
+            const Spacer(),
+            if (student != null)
+              PopupMenuButton<void>(
+                enabled: !_busy,
+                tooltip: 'More options',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.ink,
+                  fixedSize: const Size(44, 44),
+                ),
+                icon: const Icon(Icons.more_vert),
+                itemBuilder: (_) => [
+                  if (student.connection?.isAccepted ?? false)
+                    menuItem(
+                      icon: Icons.person_remove_outlined,
+                      label: 'Remove connection',
+                      destructive: true,
+                      onTap: () => _removeConnection(student),
+                    ),
+                  student.isBlocked
+                      ? menuItem(icon: Icons.lock_open_outlined, label: 'Unblock', onTap: _unblock)
+                      : menuItem(
+                          icon: Icons.block,
+                          label: 'Block',
+                          destructive: true,
+                          onTap: () => _block(student),
+                        ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(studentProfileProvider(id));
-    final student = profile.value;
-    final myInterests = {
-      for (final interest in ref.watch(sessionProvider).value?.interests ?? <String>[]) interest.toLowerCase(),
-    };
+    final me = ref.watch(sessionProvider).value;
+    final myInterests = {for (final interest in me?.interests ?? <String>[]) interest.toLowerCase()};
+    final coverHeight = MediaQuery.paddingOf(context).top + 110;
 
     return Scaffold(
-      appBar: AppBar(
-        actions: [
-          if (student != null)
-            PopupMenuButton<void>(
-              enabled: !_busy,
-              itemBuilder: (_) => [
-                if (student.connection?.isAccepted ?? false)
-                  PopupMenuItem(onTap: () => _removeConnection(student), child: const Text('Remove connection')),
-                student.isBlocked
-                    ? PopupMenuItem(onTap: _unblock, child: const Text('Unblock'))
-                    : PopupMenuItem(onTap: () => _block(student), child: const Text('Block')),
-              ],
-            ),
-        ],
-      ),
       body: profile.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Hidden profiles answer 404, same as missing ones.
-                Text(
-                  ApiException.from(e).statusCode == 404
-                      ? 'This profile isn\'t available.'
-                      : ApiException.from(e).message,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => ref.invalidate(studentProfileProvider(id)),
-                  child: const Text('Try again'),
-                ),
-              ],
-            ),
-          ),
+        loading: () => Stack(
+          children: [
+            const Center(child: CircularProgressIndicator()),
+            Positioned(top: 0, left: 0, right: 0, child: _topBar(null)),
+          ],
         ),
-        data: (student) => ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        error: (e, _) => Stack(
           children: [
             Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: ProfileView(
-                  displayName: student.displayName,
-                  avatarUrl: student.avatarUrl,
-                  isStudent: student.isStudent,
-                  bio: student.bio,
-                  interests: student.interests,
-                  enrollment: student.currentEnrollment,
-                  sharedInterests: myInterests,
-                  action: student.isBlocked ? null : _actions(student),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Hidden profiles answer 404, same as missing ones.
+                    Text(
+                      ApiException.from(e).statusCode == 404
+                          ? 'This profile isn\'t available.'
+                          : ApiException.from(e).message,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => ref.invalidate(studentProfileProvider(id)),
+                      child: const Text('Try again'),
+                    ),
+                  ],
                 ),
+              ),
+            ),
+            Positioned(top: 0, left: 0, right: 0, child: _topBar(null)),
+          ],
+        ),
+        data: (student) {
+          final enrollment = student.currentEnrollment;
+          final mine = me?.currentEnrollment;
+
+          return ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Stack(
+                children: [
+                  Positioned(top: 0, left: 0, right: 0, height: coverHeight, child: const _Cover()),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(20, coverHeight - 44, 20, 32),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: ProfileView(
+                          displayName: student.displayName,
+                          avatarUrl: student.avatarUrl,
+                          isStudent: student.isStudent,
+                          bio: student.bio,
+                          interests: student.interests,
+                          enrollment: enrollment,
+                          sharedInterests: myInterests,
+                          sameUniversity: enrollment != null && enrollment.university == mine?.university,
+                          sameField: enrollment != null && enrollment.fieldOfStudy == mine?.fieldOfStudy,
+                          action: student.isBlocked ? null : _actions(student),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(top: 0, left: 0, right: 0, child: _topBar(student)),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover();
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Container(
+        color: Theme.of(context).colorScheme.primaryContainer,
+        child: Stack(
+          children: [
+            Positioned(
+              top: -50,
+              right: -30,
+              child: Container(
+                width: 160,
+                height: 160,
+                decoration: const BoxDecoration(color: AppColors.sun, shape: BoxShape.circle),
+              ),
+            ),
+            Positioned(
+              bottom: -60,
+              left: 120,
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: const BoxDecoration(color: AppColors.mintContainer, shape: BoxShape.circle),
+              ),
+            ),
+            Positioned(
+              bottom: 30,
+              right: 120,
+              child: Container(
+                width: 14,
+                height: 14,
+                decoration: const BoxDecoration(color: AppColors.coral, shape: BoxShape.circle),
               ),
             ),
           ],

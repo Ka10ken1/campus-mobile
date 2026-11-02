@@ -218,6 +218,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+        actions: [
+          if (isGroup)
+            IconButton(
+              tooltip: 'Group info',
+              icon: const Icon(Icons.info_outline),
+              onPressed: () => context.push('/chats/${widget.conversationId}/group'),
+            ),
+        ],
         title: conversation == null
             ? null
             : isGroup
@@ -225,21 +237,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     onTap: () => context.push('/chats/${widget.conversationId}/group'),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                          child: Icon(
-                            Icons.groups_2_outlined,
-                            size: 20,
-                            color: Theme.of(context).colorScheme.onPrimaryContainer,
-                          ),
-                        ),
+                        const GroupAvatar(size: 42),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(conversation.title, overflow: TextOverflow.ellipsis),
+                              Text(
+                                conversation.title,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                              ),
                               Text(
                                 '${conversation.memberCount} members',
                                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -258,9 +266,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         onTap: otherUser.isDeactivated ? null : () => context.push('/discover/${otherUser.id}'),
                         child: Row(
                           children: [
-                            UserAvatar(name: otherUser.displayName, url: otherUser.avatarUrl, radius: 18),
+                            UserAvatar(name: otherUser.displayName, url: otherUser.avatarUrl, radius: 21),
                             const SizedBox(width: 12),
-                            Expanded(child: Text(otherUser.displayName, overflow: TextOverflow.ellipsis)),
+                            Expanded(
+                              child: Text(
+                                otherUser.displayName,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -286,7 +300,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             else if (otherUser?.isDeactivated ?? false)
               const _Notice(text: 'This account is deactivated. You can\'t reply.')
             else
-              _Composer(controller: _input, focusNode: _inputFocus, sending: _sending, onSend: _send),
+              _Composer(
+                controller: _input,
+                focusNode: _inputFocus,
+                sending: _sending,
+                onSend: _send,
+                hint: isGroup ? 'Message the group' : 'Message',
+              ),
           ],
         ),
       ),
@@ -338,6 +358,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final startsDay = older == null || !DateUtils.isSameDay(older.createdAt, message.createdAt);
         // Consecutive messages from the same person sit closer together.
         final startsGroup = startsDay || older.senderId != message.senderId;
+        final mine = message.senderId == myId;
+        final sender = group?.members.where((member) => member.userId == message.senderId).firstOrNull;
 
         return Column(
           children: [
@@ -346,10 +368,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               padding: EdgeInsets.only(top: startsGroup ? 10 : 2),
               child: _Bubble(
                 message: message,
-                mine: message.senderId == myId,
-                senderName: group != null && message.senderId != myId && startsGroup
-                    ? group.memberNames[message.senderId] ?? 'Former member'
-                    : null,
+                mine: mine,
+                senderName: group != null && !mine && startsGroup ? sender?.displayName ?? 'Former member' : null,
+                senderColor: _senderColor(message.senderId),
+                leading: group == null || mine
+                    ? null
+                    : startsGroup
+                        ? UserAvatar(name: sender?.displayName ?? '?', url: sender?.avatarUrl, radius: 16)
+                        : const SizedBox(width: 32),
               ),
             ),
           ],
@@ -359,65 +385,85 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
+const _senderColors = [AppColors.irisDeep, Color(0xFF0B6B62), Color(0xFFA3243B), Color(0xFF8A5300)];
+
+Color _senderColor(String userId) => _senderColors[userId.codeUnits.fold(0, (sum, unit) => sum + unit) % _senderColors.length];
+
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.mine, this.senderName});
+  const _Bubble({required this.message, required this.mine, this.senderName, this.senderColor, this.leading});
 
   final ChatMessage message;
   final bool mine;
   final String? senderName;
+  final Color? senderColor;
+
+  /// Group chats put the sender's avatar (or a spacer) beside their messages.
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final foreground = mine ? Colors.white : AppColors.ink;
+    final width = MediaQuery.sizeOf(context).width;
 
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-          decoration: BoxDecoration(
-            color: mine ? AppColors.iris : Colors.white,
-            border: mine ? null : Border.all(color: theme.colorScheme.outlineVariant),
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(20),
-              topRight: const Radius.circular(20),
-              bottomLeft: Radius.circular(mine ? 20 : 6),
-              bottomRight: Radius.circular(mine ? 6 : 20),
-            ),
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width * (leading == null ? 0.78 : 0.7)),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: BoxDecoration(
+          color: mine ? AppColors.iris : Colors.white,
+          border: mine ? null : Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(20),
+            topRight: const Radius.circular(20),
+            bottomLeft: Radius.circular(mine ? 20 : 6),
+            bottomRight: Radius.circular(mine ? 6 : 20),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (senderName != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: 1,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      senderName!,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.iris,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (senderName != null)
               Align(
                 alignment: Alignment.centerLeft,
                 widthFactor: 1,
-                child: Text(message.body, style: theme.textTheme.bodyLarge?.copyWith(color: foreground)),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    senderName!,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: senderColor ?? AppColors.irisDeep,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                formatTime(message.createdAt),
-                style: theme.textTheme.labelSmall?.copyWith(color: foreground.withValues(alpha: 0.7)),
-              ),
-            ],
-          ),
+            Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              child: Text(message.body, style: theme.textTheme.bodyLarge?.copyWith(color: foreground)),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              formatTime(message.createdAt),
+              style: theme.textTheme.labelSmall?.copyWith(color: foreground.withValues(alpha: 0.75)),
+            ),
+          ],
         ),
+      ),
+    );
+
+    if (mine) return Align(alignment: Alignment.centerRight, child: bubble);
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 8)],
+          bubble,
+        ],
       ),
     );
   }
@@ -451,8 +497,19 @@ class _DaySeparator extends StatelessWidget {
   }
 }
 
+OutlineInputBorder _pillBorder(Color color, {double width = 1}) =>
+    OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: color, width: width));
+
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.focusNode, required this.sending, required this.onSend});
+  const _Composer({
+    required this.controller,
+    required this.focusNode,
+    required this.sending,
+    required this.onSend,
+    required this.hint,
+  });
+
+  final String hint;
 
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -474,10 +531,13 @@ class _Composer extends StatelessWidget {
               maxLines: 5,
               maxLength: 2000,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'Message',
+              decoration: InputDecoration(
+                hintText: hint,
                 counterText: '',
-                contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                border: _pillBorder(Theme.of(context).colorScheme.outline),
+                enabledBorder: _pillBorder(Theme.of(context).colorScheme.outline),
+                focusedBorder: _pillBorder(Theme.of(context).colorScheme.primary, width: 2),
               ),
             ),
           ),

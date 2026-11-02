@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/async_action.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/picker_field.dart';
 import '../../core/widgets/error_banner.dart';
 import '../auth/session_controller.dart';
 import 'models.dart';
@@ -78,13 +79,14 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.verifiedEmails.length > 1)
-          DropdownButtonFormField<UniversityEmail>(
-            initialValue: _email,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'University', prefixIcon: Icon(Icons.school_outlined)),
-            items: [
+          PickerField<UniversityEmail>(
+            label: 'University',
+            icon: Icons.school_outlined,
+            value: _email,
+            valueLabel: _email.universityName,
+            options: [
               for (final email in widget.verifiedEmails)
-                DropdownMenuItem(value: email, child: Text(email.universityName)),
+                PickerOption(value: email, label: email.universityName, subtitle: email.email),
             ],
             onChanged: (value) => setState(() => _email = value ?? _email),
           )
@@ -104,11 +106,12 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
           ),
         const SizedBox(height: 16),
         fields.when(
-          data: (items) => DropdownButtonFormField<FieldOfStudy>(
-            initialValue: _field,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Field of study', prefixIcon: Icon(Icons.menu_book_outlined)),
-            items: [for (final field in items) DropdownMenuItem(value: field, child: Text(field.name))],
+          data: (items) => PickerField<FieldOfStudy>(
+            label: 'Field of study',
+            icon: Icons.menu_book_outlined,
+            value: _field,
+            valueLabel: _field?.name,
+            options: [for (final field in items) PickerOption(value: field, label: field.name)],
             onChanged: (value) => setState(() => _field = value),
           ),
           loading: () => const Padding(

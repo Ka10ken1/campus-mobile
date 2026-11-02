@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/async_action.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
 import 'google_sign_in_service.dart';
@@ -97,9 +98,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with AsyncActionState
                                   'Meet students who study what you study.',
                                   style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
                                 ),
+                                const SizedBox(height: 24),
+                                const _Feature(
+                                  icon: Icons.search,
+                                  background: Color(0xFFE7E4FF),
+                                  foreground: AppColors.irisDeep,
+                                  text: 'Meet students on your path, at any university',
+                                ),
+                                const SizedBox(height: 14),
+                                const _Feature(
+                                  icon: Icons.groups_2_outlined,
+                                  background: AppColors.mintContainer,
+                                  foreground: AppColors.onMintContainer,
+                                  text: 'Chat one to one or start a study group',
+                                ),
+                                const SizedBox(height: 14),
+                                const _Feature(
+                                  icon: Icons.verified_outlined,
+                                  background: Color(0xFFFFE1E4),
+                                  foreground: Color(0xFF5A0E18),
+                                  text: 'Every profile belongs to a verified student',
+                                ),
                                 const SizedBox(height: 28),
                                 FilledButton.icon(
                                   onPressed: busy ? null : () => runAction(_googleSignIn),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.ink,
+                                    minimumSize: const Size(64, 56),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                  ),
                                   icon: busy ? const ButtonSpinner() : const _GoogleBadge(),
                                   label: const Text('Continue with Google'),
                                 ),
@@ -162,6 +189,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with AsyncActionState
         child: const Text('Sign in as this email'),
       ),
     ];
+  }
+}
+
+class _Feature extends StatelessWidget {
+  const _Feature({required this.icon, required this.background, required this.foreground, required this.text});
+
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconBadge(icon: icon, background: background, foreground: foreground),
+        const SizedBox(width: 14),
+        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyLarge)),
+      ],
+    );
   }
 }
 
