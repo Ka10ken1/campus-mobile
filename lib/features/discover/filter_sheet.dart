@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/picker_field.dart';
 import '../onboarding/models.dart';
 import '../onboarding/onboarding_providers.dart';
 import 'discover_providers.dart';
@@ -59,34 +60,33 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
           children: [
             Text('Filters', style: theme.textTheme.titleLarge),
             const SizedBox(height: 20),
-            // A dropdown's value must be one of its items, so the selection is only applied once the list
-            // has loaded; the key rebuilds the field at that point.
-            DropdownButtonFormField<University?>(
-              key: ValueKey('university-${universities != null}'),
-              initialValue: universities == null ? null : _university,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'University', prefixIcon: Icon(Icons.school_outlined)),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Any university')),
+            PickerField<University>(
+              label: 'University',
+              icon: Icons.school_outlined,
+              anyLabel: 'Any university',
+              enabled: universities != null,
+              value: _university,
+              valueLabel: _university?.name,
+              options: [
                 for (final option in universities ?? <UniversityOption>[])
-                  DropdownMenuItem(
+                  PickerOption(
                     value: University(id: option.id, name: option.name),
-                    child: Text('${option.name} · ${option.city}'),
+                    label: option.name,
+                    subtitle: '${option.city}, ${option.country}',
                   ),
               ],
-              onChanged: universities == null ? null : (value) => setState(() => _university = value),
+              onChanged: (value) => setState(() => _university = value),
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<FieldOfStudy?>(
-              key: ValueKey('field-${fields != null}'),
-              initialValue: fields == null ? null : _fieldOfStudy,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Field of study', prefixIcon: Icon(Icons.menu_book_outlined)),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Any field')),
-                for (final field in fields ?? <FieldOfStudy>[]) DropdownMenuItem(value: field, child: Text(field.name)),
-              ],
-              onChanged: fields == null ? null : (value) => setState(() => _fieldOfStudy = value),
+            PickerField<FieldOfStudy>(
+              label: 'Field of study',
+              icon: Icons.menu_book_outlined,
+              anyLabel: 'Any field',
+              enabled: fields != null,
+              value: _fieldOfStudy,
+              valueLabel: _fieldOfStudy?.name,
+              options: [for (final field in fields ?? <FieldOfStudy>[]) PickerOption(value: field, label: field.name)],
+              onChanged: (value) => setState(() => _fieldOfStudy = value),
             ),
             const SizedBox(height: 20),
             Text('Degree', style: theme.textTheme.labelLarge),

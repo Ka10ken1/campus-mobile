@@ -57,35 +57,40 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     return Scaffold(
       body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        // Tapping the current tab again returns it to its first page.
-        onDestinationSelected: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
-            label: 'Discover',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: unreadChats > 0,
-              label: Text('$unreadChats'),
-              child: const Icon(Icons.chat_bubble_outline),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+        ),
+        child: NavigationBar(
+          selectedIndex: shell.currentIndex,
+          // Tapping the current tab again returns it to its first page.
+          onDestinationSelected: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore),
+              label: 'Discover',
             ),
-            selectedIcon: Badge(
-              isLabelVisible: unreadChats > 0,
-              label: Text('$unreadChats'),
-              child: const Icon(Icons.chat_bubble),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: unreadChats > 0,
+                label: Text('$unreadChats'),
+                child: const Icon(Icons.chat_bubble_outline),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: unreadChats > 0,
+                label: Text('$unreadChats'),
+                child: const Icon(Icons.chat_bubble),
+              ),
+              label: 'Chats',
             ),
-            label: 'Chats',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-        ],
+            const NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

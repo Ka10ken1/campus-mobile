@@ -5,7 +5,7 @@ import '../../core/widgets/brand.dart';
 import '../onboarding/models.dart';
 
 /// A student's profile laid out as a social card. Shared by my profile and other students' profiles;
-/// [action] is what differs (Edit profile vs. Message).
+/// [action] is what differs (Edit profile vs. Connect and Message).
 class ProfileView extends StatelessWidget {
   const ProfileView({
     super.key,
@@ -18,6 +18,10 @@ class ProfileView extends StatelessWidget {
     this.action,
     this.emptyAboutHint,
     this.sharedInterests = const {},
+    this.sameUniversity = false,
+    this.sameField = false,
+    this.showHeader = true,
+    this.showAboutLabel = true,
   });
 
   final String displayName;
@@ -34,99 +38,149 @@ class ProfileView extends StatelessWidget {
   /// Lowercased interests the viewer also has; they get highlighted.
   final Set<String> sharedInterests;
 
+  /// The viewer studies at the same university or in the same field; part of the "in common" card.
+  final bool sameUniversity;
+  final bool sameField;
+
+  /// Off when the screen draws its own header, like the hero on my own profile.
+  final bool showHeader;
+
+  /// Off when the screen draws its own heading above the about section.
+  final bool showAboutLabel;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final enrollment = this.enrollment;
     final hasAbout = bio != null || interests.isNotEmpty;
+    final shared = [
+      for (final interest in interests)
+        if (sharedInterests.contains(interest.toLowerCase())) interest,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(color: AppColors.sun, shape: BoxShape.circle),
-              child: Container(
-                padding: const EdgeInsets.all(2),
+        if (showHeader)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(color: theme.scaffoldBackgroundColor, shape: BoxShape.circle),
-                child: UserAvatar(name: displayName, url: avatarUrl, radius: 38),
+                child: UserAvatar(name: displayName, url: avatarUrl, radius: 44),
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 10),
+              Row(
                 children: [
-                  Text.rich(
-                    TextSpan(
-                      text: displayName,
-                      children: [
-                        if (isStudent)
-                          const WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: EdgeInsets.only(left: 6),
-                              child: Tooltip(
-                                message: 'Verified student',
-                                child: Icon(Icons.verified, size: 20, color: AppColors.iris),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    style: theme.textTheme.titleLarge,
+                  Flexible(
+                    child: Text(displayName, style: theme.textTheme.headlineSmall?.copyWith(fontSize: 28)),
                   ),
-                  if (enrollment != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      '${enrollment.degreeLevel.label} · ${enrollment.fieldOfStudy.name}',
-                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Icon(Icons.account_balance_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                        const SizedBox(width: 4),
-                        Expanded(child: Text(enrollment.university.name, style: muted)),
-                      ],
-                    ),
+                  if (isStudent) ...[
+                    const SizedBox(width: 7),
+                    const VerifiedBadge(size: 22),
                   ],
                 ],
               ),
-            ),
-          ],
-        ),
-        if (bio != null) ...[
-          const SizedBox(height: 20),
-          Text(bio!, style: theme.textTheme.bodyLarge),
-        ],
-        if (interests.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final interest in interests)
-                _InterestChip(label: interest, shared: sharedInterests.contains(interest.toLowerCase())),
+              if (enrollment != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '${enrollment.degreeLevel.label} · ${enrollment.fieldOfStudy.name}',
+                  style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.account_balance_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(enrollment.university.name, style: muted)),
+                  ],
+                ),
+              ],
             ],
           ),
+        if (action != null) ...[
+          const SizedBox(height: 18),
+          action!,
         ],
-        if (!hasAbout && emptyAboutHint != null) ...[
+        if (sameUniversity || sameField || shared.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          _InCommonCard(sameUniversity: sameUniversity, sameField: sameField, sharedInterests: shared),
+        ],
+        if (hasAbout) ...[
+          SizedBox(height: showHeader ? 22 : 0),
+          if (showAboutLabel) ...[
+            SectionLabel(showHeader ? 'About' : 'About me'),
+            const SizedBox(height: 8),
+          ],
+          if (bio != null) ...[
+            Text(bio!, style: theme.textTheme.bodyLarge?.copyWith(height: 1.5)),
+          ],
+          if (interests.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final interest in interests)
+                  _InterestChip(label: interest, shared: sharedInterests.contains(interest.toLowerCase())),
+              ],
+            ),
+          ],
+        ] else if (emptyAboutHint != null) ...[
           const SizedBox(height: 20),
           Text(emptyAboutHint!, style: muted),
-        ],
-        if (action != null) ...[
-          const SizedBox(height: 20),
-          action!,
         ],
         if (enrollment != null) ...[
           const SizedBox(height: 24),
           _StudyStats(enrollment: enrollment),
         ],
       ],
+    );
+  }
+}
+
+class _InCommonCard extends StatelessWidget {
+  const _InCommonCard({required this.sameUniversity, required this.sameField, required this.sharedInterests});
+
+  final bool sameUniversity;
+  final bool sameField;
+  final List<String> sharedInterests;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final count = (sameUniversity ? 1 : 0) + (sameField ? 1 : 0) + sharedInterests.length;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            count == 1 ? 'You have 1 thing in common' : 'You have $count things in common',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: scheme.onSecondaryContainer,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (sameUniversity)
+                const InfoChip(label: 'Same university', background: Colors.white, foreground: AppColors.ink),
+              if (sameField) const InfoChip(label: 'Same field', background: Colors.white, foreground: AppColors.ink),
+              for (final interest in sharedInterests)
+                InfoChip(label: '♥ $interest', background: AppColors.sun, foreground: AppColors.ink),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

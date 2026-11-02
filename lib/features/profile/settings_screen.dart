@@ -178,6 +178,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               background: AppColors.mintContainer,
                               foreground: AppColors.onMintContainer,
                               label: 'Who can message me',
+                              helper: 'Students you\'re connected with can always message you.',
                               value: privacy.messagePermission,
                               enabled: !_savingPrivacy,
                               onChanged: (value) => _updatePrivacy(
@@ -231,20 +232,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: const Text('Sign out'),
                     ),
                     const SizedBox(height: 32),
-                    Text('Danger zone', style: Theme.of(context).textTheme.titleMedium),
+                    const SectionLabel('Danger zone'),
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: _leaving ? null : _deactivateAccount,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: scheme.error,
-                        side: BorderSide(color: scheme.error.withValues(alpha: 0.4)),
+                        foregroundColor: AppColors.danger,
+                        side: const BorderSide(color: AppColors.dangerBorder, width: 2),
                       ),
                       child: const Text('Deactivate account'),
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: _leaving ? null : _deleteAccount,
-                      style: FilledButton.styleFrom(backgroundColor: scheme.error),
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                       child: _leaving ? const ButtonSpinner() : const Text('Delete account'),
                     ),
                   ],
@@ -267,6 +268,7 @@ class _AudiencePicker extends StatelessWidget {
     required this.value,
     required this.enabled,
     required this.onChanged,
+    this.helper,
   });
 
   final IconData icon;
@@ -276,6 +278,7 @@ class _AudiencePicker extends StatelessWidget {
   final Audience value;
   final bool enabled;
   final ValueChanged<Audience> onChanged;
+  final String? helper;
 
   @override
   Widget build(BuildContext context) {
@@ -298,6 +301,13 @@ class _AudiencePicker extends StatelessWidget {
           selected: {value},
           onSelectionChanged: enabled ? (selection) => onChanged(selection.single) : null,
         ),
+        if (helper != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            helper!,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
       ],
     );
   }

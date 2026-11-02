@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../theme.dart';
 
@@ -121,9 +122,17 @@ class IconBadge extends StatelessWidget {
   }
 }
 
-/// A user's photo, or their initial on a highlighter-yellow circle when they have none.
+/// A user's photo, or their initial on a soft coloured circle when they have none.
+/// The colour comes from the name, so a person looks the same everywhere.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({super.key, required this.name, this.url, this.radius = 24});
+
+  static const _palette = [
+    (AppColors.sun, AppColors.ink),
+    (AppColors.mintContainer, AppColors.onMintContainer),
+    (Color(0xFFFFE1E4), Color(0xFF5A0E18)),
+    (Color(0xFFE7E4FF), Color(0xFF1A1266)),
+  ];
 
   final String name;
   final String? url;
@@ -131,20 +140,125 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    final trimmed = name.trim();
+    final initial = trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
+    final (background, foreground) = _palette[trimmed.codeUnits.fold(0, (sum, unit) => sum + unit) % _palette.length];
 
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.sun,
+      backgroundColor: background,
       backgroundImage: url == null ? null : NetworkImage(url!),
       child: url == null
           ? Text(
               initial,
-              style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w800, color: AppColors.ink),
+              style: GoogleFonts.bricolageGrotesque(
+                fontSize: radius * 0.8,
+                fontWeight: FontWeight.w800,
+                color: foreground,
+              ),
             )
           : null,
     );
   }
+}
+
+/// A group's avatar: a rounded square, so groups read differently from people at a glance.
+class GroupAvatar extends StatelessWidget {
+  const GroupAvatar({super.key, this.size = 56, this.background, this.foreground});
+
+  final double size;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background ?? scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(size * 0.34),
+      ),
+      child: Icon(Icons.groups_2_outlined, size: size * 0.46, color: foreground ?? scheme.onPrimaryContainer),
+    );
+  }
+}
+
+class VerifiedBadge extends StatelessWidget {
+  const VerifiedBadge({super.key, this.size = 18, this.color = AppColors.iris});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(message: 'Verified student', child: Icon(Icons.verified, size: size, color: color));
+  }
+}
+
+/// A small pill of text, used for match tags, roles and statuses.
+class InfoChip extends StatelessWidget {
+  const InfoChip({super.key, required this.label, required this.background, required this.foreground});
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: foreground, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// A small all-caps heading that introduces a section.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Text(
+      text.toUpperCase(),
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.2,
+      ),
+    );
+  }
+}
+
+/// An entry for a popup menu: an icon and a label, in red when it can't be undone.
+PopupMenuItem<void> menuItem({
+  required IconData icon,
+  required String label,
+  required VoidCallback onTap,
+  bool destructive = false,
+}) {
+  final color = destructive ? AppColors.danger : AppColors.ink;
+
+  return PopupMenuItem<void>(
+    onTap: onTap,
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(color: color)),
+      ],
+    ),
+  );
 }
 
 class ButtonSpinner extends StatelessWidget {
