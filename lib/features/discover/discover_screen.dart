@@ -342,6 +342,9 @@ String? _reasonLabel(MatchReason reason, StudentSummary student) {
     'SimilarStartYear' => value == null ? null : 'Started $value',
     'SameUniversity' => 'Your university',
     'NearbyUniversity' => value == null ? null : '$value km away',
+    'SkillSwap' => value == null ? 'Skill swap' : 'Swap: $value',
+    'CanTeachYou' => value == null ? null : 'Teaches $value',
+    'WantsToLearnFromYou' => value == null ? null : 'Wants to learn $value',
     'SharedInterests' => student.sharedInterests.isEmpty
         ? null
         : '♥ ${student.sharedInterests.take(2).join(', ')}',
@@ -353,6 +356,7 @@ String? _reasonLabel(MatchReason reason, StudentSummary student) {
       'SameFieldOfStudy' => (scheme.primaryContainer, scheme.onPrimaryContainer),
       'SameUniversity' => (AppColors.mintContainer, AppColors.onMintContainer),
       'SharedInterests' => (AppColors.sun, AppColors.ink),
+      'SkillSwap' || 'CanTeachYou' || 'WantsToLearnFromYou' => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
       _ => (scheme.secondaryContainer, scheme.onSecondaryContainer),
     };
 

@@ -40,6 +40,8 @@ class UserInfo {
     required this.isStudent,
     required this.interests,
     required this.privacy,
+    this.canTeach = const [],
+    this.wantsToLearn = const [],
     this.email,
     this.avatarUrl,
     this.bio,
@@ -53,6 +55,8 @@ class UserInfo {
   final String? avatarUrl;
   final String? bio;
   final List<String> interests;
+  final List<String> canTeach;
+  final List<String> wantsToLearn;
   final PrivacySettings privacy;
   final bool isStudent;
   final Enrollment? currentEnrollment;
@@ -65,6 +69,8 @@ class UserInfo {
         avatarUrl: json['avatarUrl'] as String?,
         bio: json['bio'] as String?,
         interests: (json['interests'] as List<dynamic>? ?? []).cast<String>(),
+        canTeach: (json['canTeach'] as List<dynamic>? ?? []).cast<String>(),
+        wantsToLearn: (json['wantsToLearn'] as List<dynamic>? ?? []).cast<String>(),
         privacy: PrivacySettings.fromJson(json['privacy'] as Map<String, dynamic>?),
         isStudent: json['isStudent'] as bool,
         currentEnrollment: json['currentEnrollment'] == null
@@ -80,6 +86,8 @@ class UserInfo {
         avatarUrl: avatarUrl,
         bio: bio,
         interests: interests,
+        canTeach: canTeach,
+        wantsToLearn: wantsToLearn,
         privacy: privacy,
         isStudent: isStudent,
         currentEnrollment: currentEnrollment,

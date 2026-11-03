@@ -12,12 +12,16 @@ class ProfileView extends StatelessWidget {
     required this.displayName,
     required this.isStudent,
     required this.interests,
+    this.canTeach = const [],
+    this.wantsToLearn = const [],
     this.avatarUrl,
     this.bio,
     this.enrollment,
     this.action,
     this.emptyAboutHint,
     this.sharedInterests = const {},
+    this.myCanTeach = const {},
+    this.myWantsToLearn = const {},
     this.sameUniversity = false,
     this.sameField = false,
     this.showHeader = true,
@@ -29,6 +33,8 @@ class ProfileView extends StatelessWidget {
   final bool isStudent;
   final String? bio;
   final List<String> interests;
+  final List<String> canTeach;
+  final List<String> wantsToLearn;
   final Enrollment? enrollment;
   final Widget? action;
 
@@ -37,6 +43,10 @@ class ProfileView extends StatelessWidget {
 
   /// Lowercased interests the viewer also has; they get highlighted.
   final Set<String> sharedInterests;
+
+  /// Lowercased skills the viewer can teach and wants to learn; matching ones get highlighted.
+  final Set<String> myCanTeach;
+  final Set<String> myWantsToLearn;
 
   /// The viewer studies at the same university or in the same field; part of the "in common" card.
   final bool sameUniversity;
@@ -58,6 +68,15 @@ class ProfileView extends StatelessWidget {
       for (final interest in interests)
         if (sharedInterests.contains(interest.toLowerCase())) interest,
     ];
+    final teachesYou = [
+      for (final skill in canTeach)
+        if (myWantsToLearn.contains(skill.toLowerCase())) skill,
+    ];
+    final wantsFromYou = [
+      for (final skill in wantsToLearn)
+        if (myCanTeach.contains(skill.toLowerCase())) skill,
+    ];
+    final hasSkills = canTeach.isNotEmpty || wantsToLearn.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,9 +123,15 @@ class ProfileView extends StatelessWidget {
           const SizedBox(height: 18),
           action!,
         ],
-        if (sameUniversity || sameField || shared.isNotEmpty) ...[
+        if (sameUniversity || sameField || shared.isNotEmpty || teachesYou.isNotEmpty || wantsFromYou.isNotEmpty) ...[
           const SizedBox(height: 18),
-          _InCommonCard(sameUniversity: sameUniversity, sameField: sameField, sharedInterests: shared),
+          _InCommonCard(
+            sameUniversity: sameUniversity,
+            sameField: sameField,
+            sharedInterests: shared,
+            teachesYou: teachesYou,
+            wantsFromYou: wantsFromYou,
+          ),
         ],
         if (hasAbout) ...[
           SizedBox(height: showHeader ? 22 : 0),
@@ -128,9 +153,35 @@ class ProfileView extends StatelessWidget {
               ],
             ),
           ],
-        ] else if (emptyAboutHint != null) ...[
+        ] else if (emptyAboutHint != null && !hasSkills) ...[
           const SizedBox(height: 20),
           Text(emptyAboutHint!, style: muted),
+        ],
+        if (canTeach.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          const SectionLabel('Can teach'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final skill in canTeach)
+                _InterestChip(label: skill, shared: myWantsToLearn.contains(skill.toLowerCase())),
+            ],
+          ),
+        ],
+        if (wantsToLearn.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          const SectionLabel('Wants to learn'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final skill in wantsToLearn)
+                _InterestChip(label: skill, shared: myCanTeach.contains(skill.toLowerCase())),
+            ],
+          ),
         ],
         if (enrollment != null) ...[
           const SizedBox(height: 24),
@@ -142,17 +193,25 @@ class ProfileView extends StatelessWidget {
 }
 
 class _InCommonCard extends StatelessWidget {
-  const _InCommonCard({required this.sameUniversity, required this.sameField, required this.sharedInterests});
+  const _InCommonCard({
+    required this.sameUniversity,
+    required this.sameField,
+    required this.sharedInterests,
+    required this.teachesYou,
+    required this.wantsFromYou,
+  });
 
   final bool sameUniversity;
   final bool sameField;
   final List<String> sharedInterests;
+  final List<String> teachesYou;
+  final List<String> wantsFromYou;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final count = (sameUniversity ? 1 : 0) + (sameField ? 1 : 0) + sharedInterests.length;
+    final count = (sameUniversity ? 1 : 0) + (sameField ? 1 : 0) + sharedInterests.length + teachesYou.length + wantsFromYou.length;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -177,6 +236,10 @@ class _InCommonCard extends StatelessWidget {
               if (sameField) const InfoChip(label: 'Same field', background: Colors.white, foreground: AppColors.ink),
               for (final interest in sharedInterests)
                 InfoChip(label: '♥ $interest', background: AppColors.sun, foreground: AppColors.ink),
+              for (final skill in teachesYou)
+                InfoChip(label: 'Teaches $skill', background: Colors.white, foreground: AppColors.ink),
+              for (final skill in wantsFromYou)
+                InfoChip(label: 'Wants to learn $skill', background: Colors.white, foreground: AppColors.ink),
             ],
           ),
         ],

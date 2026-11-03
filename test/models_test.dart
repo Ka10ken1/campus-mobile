@@ -115,6 +115,32 @@ void main() {
     expect(withoutReasons.matchReasons, isEmpty);
   });
 
+  test('User info and student profiles parse the skills they can teach and want to learn', () {
+    final profile = StudentProfile.fromJson({
+      'id': 'u2',
+      'displayName': 'Nino',
+      'interests': <String>[],
+      'canTeach': ['Python'],
+      'wantsToLearn': ['Statistics', 'Guitar'],
+      'isStudent': true,
+      'canMessage': true,
+    });
+
+    expect(profile.canTeach, ['Python']);
+    expect(profile.wantsToLearn, ['Statistics', 'Guitar']);
+
+    final withoutSkills = StudentProfile.fromJson({
+      'id': 'u3',
+      'displayName': 'Gio',
+      'interests': <String>[],
+      'isStudent': true,
+      'canMessage': true,
+    });
+
+    expect(withoutSkills.canTeach, isEmpty);
+    expect(withoutSkills.wantsToLearn, isEmpty);
+  });
+
   test('DiscoverFilters only sends the filters that are set', () {
     const filters = DiscoverFilters(
       search: '  ana ',
