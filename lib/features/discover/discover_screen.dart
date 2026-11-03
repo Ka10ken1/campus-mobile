@@ -332,6 +332,30 @@ class _QuickFilters extends StatelessWidget {
   }
 }
 
+String? _reasonLabel(MatchReason reason, StudentSummary student) {
+  final value = reason.value;
+
+  return switch (reason.code) {
+    'SameFieldOfStudy' => 'Same field',
+    'SameDegreeLevel' => value == null ? null : 'Both $value',
+    'SameStartYear' => value == null ? null : 'Both started $value',
+    'SimilarStartYear' => value == null ? null : 'Started $value',
+    'SameUniversity' => 'Your university',
+    'NearbyUniversity' => value == null ? null : '$value km away',
+    'SharedInterests' => student.sharedInterests.isEmpty
+        ? null
+        : '♥ ${student.sharedInterests.take(2).join(', ')}',
+    _ => null,
+  };
+}
+
+(Color, Color) _reasonColors(String code, ColorScheme scheme) => switch (code) {
+      'SameFieldOfStudy' => (scheme.primaryContainer, scheme.onPrimaryContainer),
+      'SameUniversity' => (AppColors.mintContainer, AppColors.onMintContainer),
+      'SharedInterests' => (AppColors.sun, AppColors.ink),
+      _ => (scheme.secondaryContainer, scheme.onSecondaryContainer),
+    };
+
 class _StudentCard extends ConsumerWidget {
   const _StudentCard({required this.student, required this.me, required this.onTap});
 
@@ -376,12 +400,11 @@ class _StudentCard extends ConsumerWidget {
       incomingRequestsProvider.select((requests) => requests.value?.any((x) => x.userId == student.id) ?? false),
     );
     final sameUniversity = student.university == me?.university;
-    final sameField = student.fieldOfStudy == me?.fieldOfStudy;
-    final hasTags = isConnected ||
-        wantsToConnect ||
-        sameUniversity ||
-        sameField ||
-        student.sharedInterests.isNotEmpty;
+    final reasonChips = [
+      for (final reason in student.matchReasons)
+        if (_reasonLabel(reason, student) case final label?) (code: reason.code, label: label),
+    ].take(2).toList();
+    final hasTags = isConnected || wantsToConnect || reasonChips.isNotEmpty;
 
     final Widget action;
 
@@ -479,20 +502,12 @@ class _StudentCard extends ConsumerWidget {
                               background: scheme.secondaryContainer,
                               foreground: scheme.onSecondaryContainer,
                             ),
-                          if (sameUniversity)
-                            const InfoChip(
-                              label: 'Your university',
-                              background: AppColors.mintContainer,
-                              foreground: AppColors.onMintContainer,
-                            ),
-                          if (sameField)
+                          for (final chip in reasonChips)
                             InfoChip(
-                              label: 'Your field',
-                              background: scheme.primaryContainer,
-                              foreground: scheme.onPrimaryContainer,
+                              label: chip.label,
+                              background: _reasonColors(chip.code, scheme).$1,
+                              foreground: _reasonColors(chip.code, scheme).$2,
                             ),
-                          for (final interest in student.sharedInterests)
-                            InfoChip(label: '♥ $interest', background: AppColors.sun, foreground: AppColors.ink),
                         ],
                       ),
                     ],
