@@ -85,6 +85,36 @@ void main() {
     expect(page.items.single.sharedInterests, ['Chess']);
   });
 
+  test('Discovery page parses the match score and reasons, and tolerates their absence', () {
+    Map<String, dynamic> student(Map<String, dynamic> extra) => {
+          'id': 'u2',
+          'displayName': 'Nino',
+          'avatarUrl': null,
+          'university': {'id': 'u1', 'name': 'Tbilisi State University'},
+          'fieldOfStudy': {'id': 'f1', 'name': 'Computer Science'},
+          'degreeLevel': 'Master',
+          'sharedInterests': <String>[],
+          ...extra,
+        };
+
+    final withReasons = StudentSummary.fromJson(student({
+      'matchScore': 70,
+      'matchReasons': [
+        {'code': 'SameFieldOfStudy', 'value': 'Computer Science'},
+        {'code': 'SameUniversity', 'value': null},
+      ],
+    }));
+
+    expect(withReasons.matchScore, 70);
+    expect(withReasons.matchReasons.map((r) => r.code), ['SameFieldOfStudy', 'SameUniversity']);
+    expect(withReasons.matchReasons.first.value, 'Computer Science');
+
+    final withoutReasons = StudentSummary.fromJson(student({}));
+
+    expect(withoutReasons.matchScore, 0);
+    expect(withoutReasons.matchReasons, isEmpty);
+  });
+
   test('DiscoverFilters only sends the filters that are set', () {
     const filters = DiscoverFilters(
       search: '  ana ',

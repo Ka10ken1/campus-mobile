@@ -75,6 +75,19 @@ class DiscoverFilters {
       };
 }
 
+/// Why a student was suggested, as a code plus a value the app words itself.
+class MatchReason {
+  const MatchReason({required this.code, this.value});
+
+  final String code;
+  final String? value;
+
+  factory MatchReason.fromJson(Map<String, dynamic> json) => MatchReason(
+        code: json['code'] as String,
+        value: json['value'] as String?,
+      );
+}
+
 class StudentSummary {
   const StudentSummary({
     required this.id,
@@ -83,6 +96,8 @@ class StudentSummary {
     required this.fieldOfStudy,
     required this.degreeLevel,
     required this.sharedInterests,
+    this.matchScore = 0,
+    this.matchReasons = const [],
     this.avatarUrl,
   });
 
@@ -93,6 +108,8 @@ class StudentSummary {
   final FieldOfStudy fieldOfStudy;
   final DegreeLevel degreeLevel;
   final List<String> sharedInterests;
+  final int matchScore;
+  final List<MatchReason> matchReasons;
 
   factory StudentSummary.fromJson(Map<String, dynamic> json) => StudentSummary(
         id: json['id'] as String,
@@ -102,6 +119,10 @@ class StudentSummary {
         fieldOfStudy: FieldOfStudy.fromJson(json['fieldOfStudy'] as Map<String, dynamic>),
         degreeLevel: DegreeLevel.fromApi(json['degreeLevel'] as String),
         sharedInterests: (json['sharedInterests'] as List<dynamic>).cast<String>(),
+        matchScore: json['matchScore'] as int? ?? 0,
+        matchReasons: (json['matchReasons'] as List<dynamic>? ?? const [])
+            .map((e) => MatchReason.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }
 

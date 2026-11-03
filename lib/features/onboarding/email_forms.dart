@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
+import 'models.dart';
 import 'onboarding_providers.dart';
 
 class AddEmailForm extends ConsumerStatefulWidget {
@@ -60,30 +62,48 @@ class _AddEmailFormState extends ConsumerState<AddEmailForm> with AsyncActionSta
   }
 }
 
-class VerifyTokenForm extends ConsumerStatefulWidget {
-  const VerifyTokenForm({super.key});
+class VerifyCodeForm extends ConsumerStatefulWidget {
+  const VerifyCodeForm({super.key, required this.email});
+
+  final UniversityEmail email;
 
   @override
-  ConsumerState<VerifyTokenForm> createState() => _VerifyTokenFormState();
+  ConsumerState<VerifyCodeForm> createState() => _VerifyCodeFormState();
 }
 
-class _VerifyTokenFormState extends ConsumerState<VerifyTokenForm> with AsyncActionState<VerifyTokenForm> {
-  final _token = TextEditingController();
+class _VerifyCodeFormState extends ConsumerState<VerifyCodeForm> with AsyncActionState<VerifyCodeForm> {
+  static const _codeLength = 6;
+
+  final _code = TextEditingController();
 
   @override
   void dispose() {
-    _token.dispose();
+    _code.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    final token = _token.text.trim();
+    final code = _code.text.trim();
 
-    if (token.isEmpty) return;
+    if (code.length != _codeLength) {
+      showError('Enter the $_codeLength-digit code.');
+      return;
+    }
 
     await runAction(() async {
-      await ref.read(onboardingRepositoryProvider).verifyUniversityEmail(token);
+      await ref.read(onboardingRepositoryProvider).verifyUniversityEmail(id: widget.email.id, code: code);
       ref.invalidate(universityEmailsProvider);
+    });
+  }
+
+  Future<void> _resend() async {
+    await runAction(() async {
+      await ref.read(onboardingRepositoryProvider).addUniversityEmail(widget.email.email);
+      _code.clear();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('We sent you a new code.')));
+      }
     });
   }
 
@@ -93,11 +113,19 @@ class _VerifyTokenFormState extends ConsumerState<VerifyTokenForm> with AsyncAct
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
-          controller: _token,
+          controller: _code,
+          keyboardType: TextInputType.number,
           textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(_codeLength),
+          ],
           decoration: InputDecoration(
-            labelText: 'Verification token',
-            helperText: 'Paste the token from the email we sent you.',
+            labelText: 'Verification code',
+            helperText: 'Enter the $_codeLength-digit code we sent to ${widget.email.email}.',
+            helperMaxLines: 2,
+            counterText: '',
             prefixIcon: const Icon(Icons.key_rounded),
             errorText: error,
           ),
@@ -107,6 +135,10 @@ class _VerifyTokenFormState extends ConsumerState<VerifyTokenForm> with AsyncAct
         FilledButton(
           onPressed: busy ? null : _submit,
           child: busy ? const ButtonSpinner() : const Text('Verify'),
+        ),
+        TextButton(
+          onPressed: busy ? null : _resend,
+          child: const Text('Resend code'),
         ),
       ],
     );

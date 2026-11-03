@@ -18,8 +18,11 @@ class OnboardingRepository {
     return UniversityEmail.fromJson(response.data!);
   }
 
-  Future<UniversityEmail> verifyUniversityEmail(String token) async {
-    final response = await _client.dio.post<Map<String, dynamic>>('/university-emails/verify', data: {'token': token});
+  Future<UniversityEmail> verifyUniversityEmail({required String id, required String code}) async {
+    final response = await _client.dio.post<Map<String, dynamic>>(
+      '/university-emails/verify',
+      data: {'universityEmailId': id, 'code': code},
+    );
 
     return UniversityEmail.fromJson(response.data!);
   }

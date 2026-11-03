@@ -82,9 +82,9 @@ class OnboardingScreen extends ConsumerWidget {
                                 for (final email in pending) ...[
                                   _PendingEmailCard(email: email.email, universityName: email.universityName),
                                   const SizedBox(height: 12),
+                                  VerifyCodeForm(key: ValueKey(email.id), email: email),
+                                  const SizedBox(height: 12),
                                 ],
-                                const SizedBox(height: 4),
-                                const VerifyTokenForm(),
                                 const SizedBox(height: 32),
                                 Text('Use a different email', style: Theme.of(context).textTheme.titleMedium),
                                 const SizedBox(height: 12),
