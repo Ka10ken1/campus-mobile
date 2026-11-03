@@ -17,12 +17,16 @@ class ProfileRepository {
     String? bio,
     String? avatarUrl,
     required List<String> interests,
+    required List<String> canTeach,
+    required List<String> wantsToLearn,
   }) async {
     final response = await _client.dio.put<Map<String, dynamic>>('/users/me/profile', data: {
       'displayName': displayName,
       'bio': bio,
       'avatarUrl': avatarUrl,
       'interests': interests,
+      'canTeach': canTeach,
+      'wantsToLearn': wantsToLearn,
     });
 
     return UserInfo.fromJson(response.data!);

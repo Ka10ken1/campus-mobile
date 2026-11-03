@@ -13,10 +13,12 @@ List<String> starterMessages({
   List<String> sharedInterests = const [],
   String? sharedField,
   String? sharedUniversity,
+  String? skillTheyTeach,
 }) {
   final firstName = displayName.trim().split(RegExp(r'\s+')).first;
 
   return [
+    if (skillTheyTeach != null) 'Hi $firstName! I saw you can teach $skillTheyTeach, I\'d love to learn 🙌',
     if (sharedInterests.isNotEmpty) 'Hey! I saw you\'re into ${sharedInterests.first} too 😄',
     if (sharedField != null) 'Hi! How are you finding $sharedField so far?',
     if (sharedUniversity != null) 'Hey $firstName! Fellow $sharedUniversity student here 👋',
@@ -49,11 +51,17 @@ class Icebreaker extends ConsumerWidget {
         if (myInterests.contains(interest.toLowerCase())) interest,
     ];
 
+    final myWantsToLearn = {for (final skill in me?.wantsToLearn ?? <String>[]) skill.toLowerCase()};
+    final skillTheyTeach = (profile?.canTeach ?? <String>[])
+        .where((skill) => myWantsToLearn.contains(skill.toLowerCase()))
+        .firstOrNull;
+
     final starters = starterMessages(
       displayName: otherUser.displayName,
       sharedInterests: sharedInterests,
       sharedField: sameField ? theirs.fieldOfStudy.name : null,
       sharedUniversity: sameUniversity ? theirs.university.name : null,
+      skillTheyTeach: skillTheyTeach,
     );
 
     return ListView(

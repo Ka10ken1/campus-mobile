@@ -133,6 +133,8 @@ class StudentProfile {
     required this.displayName,
     required this.interests,
     required this.isStudent,
+    this.canTeach = const [],
+    this.wantsToLearn = const [],
     required this.isBlocked,
     required this.canMessage,
     this.connection,
@@ -146,6 +148,8 @@ class StudentProfile {
   final String? avatarUrl;
   final String? bio;
   final List<String> interests;
+  final List<String> canTeach;
+  final List<String> wantsToLearn;
   final bool isStudent;
   final Enrollment? currentEnrollment;
 
@@ -160,6 +164,8 @@ class StudentProfile {
         avatarUrl: json['avatarUrl'] as String?,
         bio: json['bio'] as String?,
         interests: (json['interests'] as List<dynamic>).cast<String>(),
+        canTeach: (json['canTeach'] as List<dynamic>? ?? const []).cast<String>(),
+        wantsToLearn: (json['wantsToLearn'] as List<dynamic>? ?? const []).cast<String>(),
         isStudent: json['isStudent'] as bool,
         currentEnrollment: json['currentEnrollment'] == null
             ? null

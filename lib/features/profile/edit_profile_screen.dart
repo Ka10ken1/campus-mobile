@@ -4,14 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/chip_list_field.dart';
 import '../../core/widgets/error_banner.dart';
 import '../auth/session_controller.dart';
 
 // Limits enforced by the API.
 const _displayNameMaxLength = 100;
 const _bioMaxLength = 500;
-const _maxInterests = 10;
-const _interestMaxLength = 40;
+const _maxListItems = 10;
+const _listItemMaxLength = 40;
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -24,8 +25,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
   final _displayName = TextEditingController();
   final _bio = TextEditingController();
   final _avatarUrl = TextEditingController();
-  final _interest = TextEditingController();
   List<String> _interests = [];
+  List<String> _canTeach = [];
+  List<String> _wantsToLearn = [];
 
   @override
   void initState() {
@@ -38,6 +40,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
       _bio.text = user.bio ?? '';
       _avatarUrl.text = user.avatarUrl ?? '';
       _interests = [...user.interests];
+      _canTeach = [...user.canTeach];
+      _wantsToLearn = [...user.wantsToLearn];
     }
   }
 
@@ -46,22 +50,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
     _displayName.dispose();
     _bio.dispose();
     _avatarUrl.dispose();
-    _interest.dispose();
     super.dispose();
-  }
-
-  void _addInterest() {
-    final interest = _interest.text.trim();
-
-    if (interest.isEmpty) return;
-
-    if (_interests.any((x) => x.toLowerCase() == interest.toLowerCase())) {
-      _interest.clear();
-      return;
-    }
-
-    setState(() => _interests = [..._interests, interest]);
-    _interest.clear();
   }
 
   Future<void> _save() async {
@@ -74,12 +63,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
       return showError('Avatar URL must start with https://');
     }
 
+    final teaching = {for (final skill in _canTeach) skill.toLowerCase()};
+    final clash = _wantsToLearn.where((skill) => teaching.contains(skill.toLowerCase())).firstOrNull;
+
+    if (clash != null) return showError('"$clash" can\'t be in both skill lists.');
+
     await runAction(() async {
       final user = await ref.read(profileRepositoryProvider).updateProfile(
             displayName: displayName,
             bio: _bio.text.trim(),
             avatarUrl: avatarUrl,
             interests: _interests,
+            canTeach: _canTeach,
+            wantsToLearn: _wantsToLearn,
           );
 
       ref.read(sessionProvider.notifier).setUser(user);
@@ -90,8 +86,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
 
   @override
   Widget build(BuildContext context) {
-    final canAddInterest = _interests.length < _maxInterests;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Edit profile')),
       body: SafeArea(
@@ -137,38 +131,40 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Text('Interests', style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 12),
-                    if (_interests.isNotEmpty) ...[
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final interest in _interests)
-                            InputChip(
-                              label: Text(interest),
-                              onDeleted: () => setState(() => _interests = [..._interests]..remove(interest)),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    TextField(
-                      controller: _interest,
-                      enabled: canAddInterest,
-                      maxLength: _interestMaxLength,
-                      textInputAction: TextInputAction.done,
-                      decoration: InputDecoration(
-                        labelText: canAddInterest ? 'Add an interest' : 'You can add up to $_maxInterests interests',
-                        hintText: 'e.g. Chess, Hiking, Machine learning',
-                        prefixIcon: const Icon(Icons.interests_outlined),
-                        suffixIcon: IconButton(
-                          tooltip: 'Add',
-                          icon: const Icon(Icons.add),
-                          onPressed: canAddInterest ? _addInterest : null,
-                        ),
-                      ),
-                      onSubmitted: (_) => _addInterest(),
+                    ChipListField(
+                      title: 'Interests',
+                      noun: 'interests',
+                      addLabel: 'Add an interest',
+                      hint: 'e.g. Chess, Hiking, Machine learning',
+                      icon: Icons.interests_outlined,
+                      items: _interests,
+                      maxItems: _maxListItems,
+                      maxLength: _listItemMaxLength,
+                      onChanged: (items) => setState(() => _interests = items),
+                    ),
+                    const SizedBox(height: 24),
+                    ChipListField(
+                      title: 'I can teach',
+                      noun: 'skills',
+                      addLabel: 'Add a skill',
+                      hint: 'e.g. Python, Calculus, Photoshop',
+                      icon: Icons.school_outlined,
+                      items: _canTeach,
+                      maxItems: _maxListItems,
+                      maxLength: _listItemMaxLength,
+                      onChanged: (items) => setState(() => _canTeach = items),
+                    ),
+                    const SizedBox(height: 24),
+                    ChipListField(
+                      title: 'I want to learn',
+                      noun: 'skills',
+                      addLabel: 'Add a skill',
+                      hint: 'e.g. Statistics, Guitar, Public speaking',
+                      icon: Icons.auto_stories_outlined,
+                      items: _wantsToLearn,
+                      maxItems: _maxListItems,
+                      maxLength: _listItemMaxLength,
+                      onChanged: (items) => setState(() => _wantsToLearn = items),
                     ),
                     if (error != null) ...[
                       const SizedBox(height: 16),
