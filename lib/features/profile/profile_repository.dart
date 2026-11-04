@@ -15,7 +15,6 @@ class ProfileRepository {
   Future<UserInfo> updateProfile({
     required String displayName,
     String? bio,
-    String? avatarUrl,
     required List<String> interests,
     required List<String> canTeach,
     required List<String> wantsToLearn,
@@ -23,11 +22,22 @@ class ProfileRepository {
     final response = await _client.dio.put<Map<String, dynamic>>('/users/me/profile', data: {
       'displayName': displayName,
       'bio': bio,
-      'avatarUrl': avatarUrl,
       'interests': interests,
       'canTeach': canTeach,
       'wantsToLearn': wantsToLearn,
     });
+
+    return UserInfo.fromJson(response.data!);
+  }
+
+  Future<UserInfo> setAvatar(String fileId) async {
+    final response = await _client.dio.put<Map<String, dynamic>>('/users/me/avatar', data: {'fileId': fileId});
+
+    return UserInfo.fromJson(response.data!);
+  }
+
+  Future<UserInfo> removeAvatar() async {
+    final response = await _client.dio.delete<Map<String, dynamic>>('/users/me/avatar');
 
     return UserInfo.fromJson(response.data!);
   }

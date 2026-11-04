@@ -41,6 +41,7 @@ dependencies:
   google_sign_in: ^7.2.0
   signalr_netcore: ^1.4.4
   google_fonts: ^9.0.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
