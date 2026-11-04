@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 
 import 'api_exception.dart';
@@ -18,7 +19,15 @@ mixin AsyncActionState<T extends StatefulWidget> on State<T> {
 
     try {
       await action();
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('Action failed: $e');
+
+      if (e is DioException) {
+        debugPrint('${e.requestOptions.method} ${e.requestOptions.uri} -> ${e.response?.statusCode} ${e.response?.data}');
+      }
+
+      debugPrint('$stackTrace');
+
       if (mounted) setState(() => error = ApiException.from(e).message);
     } finally {
       if (mounted) setState(() => busy = false);

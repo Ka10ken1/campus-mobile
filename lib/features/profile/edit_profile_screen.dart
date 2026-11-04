@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/chip_list_field.dart';
 import '../../core/widgets/error_banner.dart';
 import '../auth/session_controller.dart';
+import '../files/files_repository.dart';
 
 // Limits enforced by the API.
 const _displayNameMaxLength = 100;
 const _bioMaxLength = 500;
 const _maxListItems = 10;
 const _listItemMaxLength = 40;
+
+const _avatarBucket = 'avatars';
+const _avatarMaxSide = 512.0;
+const _avatarQuality = 85;
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -24,7 +30,6 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with AsyncActionState<EditProfileScreen> {
   final _displayName = TextEditingController();
   final _bio = TextEditingController();
-  final _avatarUrl = TextEditingController();
   List<String> _interests = [];
   List<String> _canTeach = [];
   List<String> _wantsToLearn = [];
@@ -38,7 +43,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
     if (user != null) {
       _displayName.text = user.displayName;
       _bio.text = user.bio ?? '';
-      _avatarUrl.text = user.avatarUrl ?? '';
       _interests = [...user.interests];
       _canTeach = [...user.canTeach];
       _wantsToLearn = [...user.wantsToLearn];
@@ -49,19 +53,61 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
   void dispose() {
     _displayName.dispose();
     _bio.dispose();
-    _avatarUrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _changeAvatar() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: _avatarMaxSide,
+      maxHeight: _avatarMaxSide,
+      imageQuality: _avatarQuality,
+    );
+
+    if (picked == null) return;
+
+    final contentType = _contentTypeOf(picked.path);
+
+    if (contentType == null) return showError('Choose a JPEG, PNG or WebP image.');
+
+    await runAction(() async {
+      final uploaded = await ref.read(filesRepositoryProvider).upload(
+            bucket: _avatarBucket,
+            bytes: await picked.readAsBytes(),
+            contentType: contentType,
+            fileName: picked.name,
+          );
+
+      final user = await ref.read(profileRepositoryProvider).setAvatar(uploaded.id);
+
+      ref.read(sessionProvider.notifier).setUser(user);
+    });
+  }
+
+  Future<void> _removeAvatar() async {
+    await runAction(() async {
+      final user = await ref.read(profileRepositoryProvider).removeAvatar();
+
+      ref.read(sessionProvider.notifier).setUser(user);
+    });
+  }
+
+  static String? _contentTypeOf(String path) {
+    final dot = path.lastIndexOf('.');
+    final extension = dot == -1 ? '' : path.substring(dot + 1).toLowerCase();
+
+    return switch (extension) {
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => null,
+    };
   }
 
   Future<void> _save() async {
     final displayName = _displayName.text.trim();
-    final avatarUrl = _avatarUrl.text.trim();
 
     if (displayName.isEmpty) return showError('Display name is required.');
-
-    if (avatarUrl.isNotEmpty && Uri.tryParse(avatarUrl)?.scheme != 'https') {
-      return showError('Avatar URL must start with https://');
-    }
 
     final teaching = {for (final skill in _canTeach) skill.toLowerCase()};
     final clash = _wantsToLearn.where((skill) => teaching.contains(skill.toLowerCase())).firstOrNull;
@@ -72,7 +118,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
       final user = await ref.read(profileRepositoryProvider).updateProfile(
             displayName: displayName,
             bio: _bio.text.trim(),
-            avatarUrl: avatarUrl,
             interests: _interests,
             canTeach: _canTeach,
             wantsToLearn: _wantsToLearn,
@@ -86,6 +131,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(sessionProvider).value;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Edit profile')),
       body: SafeArea(
@@ -98,6 +145,48 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Center(
+                      child: Column(
+                        children: [
+                          GestureDetector(
+                            onTap: busy ? null : _changeAvatar,
+                            child: Stack(
+                              alignment: Alignment.bottomRight,
+                              children: [
+                                UserAvatar(name: user?.displayName ?? '', url: user?.avatarUrl, radius: 52),
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: busy
+                                      ? SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Theme.of(context).colorScheme.onPrimary,
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.photo_camera_outlined,
+                                          size: 18,
+                                          color: Theme.of(context).colorScheme.onPrimary,
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (user?.avatarUrl != null)
+                            TextButton(
+                              onPressed: busy ? null : _removeAvatar,
+                              child: const Text('Remove photo'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: _displayName,
                       maxLength: _displayNameMaxLength,
@@ -118,16 +207,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
                         labelText: 'Bio',
                         hintText: 'What are you into? What are you looking for?',
                         alignLabelWithHint: true,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _avatarUrl,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        labelText: 'Avatar URL',
-                        hintText: 'https://…',
-                        prefixIcon: Icon(Icons.image_outlined),
                       ),
                     ),
                     const SizedBox(height: 24),
