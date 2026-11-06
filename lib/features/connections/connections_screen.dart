@@ -5,8 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/feedback.dart';
+import '../chat/chat_providers.dart';
+import '../chat/chat_repository.dart';
 import '../chat/time_format.dart';
 import 'connections_providers.dart';
+import 'models.dart';
 
 class ConnectionsButton extends ConsumerWidget {
   const ConnectionsButton({super.key});
@@ -105,15 +109,33 @@ class ConnectionsScreen extends ConsumerWidget {
   }
 }
 
-Future<void> _run(BuildContext context, WidgetRef ref, Future<void> Function() action) async {
+/// Runs [action], showing its failure as a snackbar, and refreshes the connection lists either way.
+/// Returns whether it succeeded.
+Future<bool> _run(BuildContext context, WidgetRef ref, Future<void> Function() action) async {
   final messenger = ScaffoldMessenger.of(context);
 
   try {
     await action();
+
+    return true;
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+
+    return false;
   } finally {
     refreshConnections(ref);
+  }
+}
+
+/// Opens (or starts) the chat with [userId]. Takes its dependencies up front so it
+/// still works from a snackbar action after the screen has gone.
+Future<void> _openChat(ChatRepository chat, GoRouter router, ScaffoldMessengerState messenger, String userId) async {
+  try {
+    final conversation = await chat.startConversation(userId);
+
+    router.push('/chats/${conversation.id}');
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
   }
 }
 
@@ -121,25 +143,22 @@ class _ConnectedTab extends ConsumerWidget {
   const _ConnectedTab();
 
   Future<void> _remove(BuildContext context, WidgetRef ref, String userId, String name) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove $name?'),
-        content: const Text('You\'ll no longer be connected. You can send a new request later.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Remove $name?',
+      message: 'You\'ll no longer be connected. You can send a new request later.',
+      confirmLabel: 'Remove',
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
 
-    await _run(context, ref, () => ref.read(connectionsRepositoryProvider).removeConnection(userId));
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (await _run(context, ref, () => ref.read(connectionsRepositoryProvider).removeConnection(userId))) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Removed $name')));
+    }
   }
 
   @override
@@ -152,21 +171,40 @@ class _ConnectedTab extends ConsumerWidget {
       itemBuilder: (context, connections, index) {
         final connection = connections[index];
 
+        void message() => _openChat(
+              ref.read(chatRepositoryProvider),
+              GoRouter.of(context),
+              ScaffoldMessenger.of(context),
+              connection.userId,
+            );
+
         return Card(
           clipBehavior: Clip.antiAlias,
           child: ListTile(
-            contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+            contentPadding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
             leading: UserAvatar(name: connection.displayName, url: connection.avatarUrl, radius: 26),
             title: Text(connection.displayName, style: Theme.of(context).textTheme.titleMedium),
             subtitle: Text('Connected ${formatChatListTime(connection.connectedAt)}'),
             onTap: () => context.push('/discover/${connection.userId}'),
-            trailing: PopupMenuButton<void>(
-              itemBuilder: (_) => [
-                menuItem(
-                  icon: Icons.person_remove_outlined,
-                  label: 'Remove connection',
-                  destructive: true,
-                  onTap: () => _remove(context, ref, connection.userId, connection.displayName),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Message ${connection.displayName}',
+                  onPressed: message,
+                  icon: const Icon(Icons.chat_bubble_outline),
+                ),
+                PopupMenuButton<void>(
+                  tooltip: 'More options for ${connection.displayName}',
+                  itemBuilder: (_) => [
+                    menuItem(icon: Icons.chat_bubble_outline, label: 'Message', onTap: message),
+                    menuItem(
+                      icon: Icons.person_remove_outlined,
+                      label: 'Remove connection',
+                      destructive: true,
+                      onTap: () => _remove(context, ref, connection.userId, connection.displayName),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -184,6 +222,36 @@ class _ReceivedTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final repository = ref.read(connectionsRepositoryProvider);
 
+    Future<void> accept(ConnectionRequest request) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final router = GoRouter.of(context);
+      final chat = ref.read(chatRepositoryProvider);
+
+      if (!await _run(context, ref, () => repository.accept(request.id))) return;
+
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('You\'re now connected with ${request.displayName}'),
+            action: SnackBarAction(
+              label: 'Message',
+              onPressed: () => _openChat(chat, router, messenger, request.userId),
+            ),
+          ),
+        );
+    }
+
+    Future<void> decline(ConnectionRequest request) async {
+      final messenger = ScaffoldMessenger.of(context);
+
+      if (!await _run(context, ref, () => repository.decline(request.id))) return;
+
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Declined ${request.displayName}')));
+    }
+
     return _AsyncList(
       value: ref.watch(incomingRequestsProvider),
       onRetry: () => ref.invalidate(incomingRequestsProvider),
@@ -192,61 +260,114 @@ class _ReceivedTab extends ConsumerWidget {
       itemBuilder: (context, requests, index) {
         final request = requests[index];
 
-        return Card(
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => context.push('/discover/${request.userId}'),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        return _ReceivedCard(
+          key: ValueKey(request.id),
+          request: request,
+          onAccept: () => accept(request),
+          onDecline: () => decline(request),
+        );
+      },
+    );
+  }
+}
+
+/// A received request. Tracks its own busy state so a double tap can't answer it twice.
+class _ReceivedCard extends StatefulWidget {
+  const _ReceivedCard({super.key, required this.request, required this.onAccept, required this.onDecline});
+
+  final ConnectionRequest request;
+  final Future<void> Function() onAccept;
+  final Future<void> Function() onDecline;
+
+  @override
+  State<_ReceivedCard> createState() => _ReceivedCardState();
+}
+
+class _ReceivedCardState extends State<_ReceivedCard> {
+  bool _accepting = false;
+  bool _declining = false;
+
+  bool get _busy => _accepting || _declining;
+
+  Future<void> _answer(Future<void> Function() action, {required bool accepting}) async {
+    if (_busy) return;
+
+    setState(() => accepting ? _accepting = true : _declining = true);
+
+    try {
+      await action();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _accepting = false;
+          _declining = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final request = widget.request;
+    final theme = Theme.of(context);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/discover/${request.userId}'),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      UserAvatar(name: request.displayName, url: request.avatarUrl, radius: 26),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(request.displayName, style: Theme.of(context).textTheme.titleMedium),
-                            Text(
-                              'Wants to connect · ${formatChatListTime(request.createdAt)}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                  UserAvatar(name: request.displayName, url: request.avatarUrl, radius: 26),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(request.displayName, style: theme.textTheme.titleMedium),
+                        Text(
+                          'Wants to connect · ${formatChatListTime(request.createdAt)}',
+                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    spacing: 10,
-                    children: [
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => _run(context, ref, () => repository.accept(request.id)),
-                          style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
-                          child: const Text('Accept'),
-                        ),
-                      ),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _run(context, ref, () => repository.decline(request.id)),
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
-                          child: const Text('Decline'),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 14),
+              Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _busy ? null : () => _answer(widget.onAccept, accepting: true),
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
+                      child: _accepting ? const ButtonSpinner() : const Text('Accept'),
+                    ),
+                  ),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _busy ? null : () => _answer(widget.onDecline, accepting: false),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
+                      child: _declining
+                          ? SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: theme.colorScheme.primary),
+                            )
+                          : const Text('Decline'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -257,6 +378,32 @@ class _SentTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repository = ref.read(connectionsRepositoryProvider);
+
+    Future<void> withdraw(ConnectionRequest request) async {
+      final messenger = ScaffoldMessenger.of(context);
+
+      if (!await _run(context, ref, () => repository.cancel(request.id))) return;
+
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Request to ${request.displayName} withdrawn'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () async {
+                try {
+                  await repository.sendRequest(request.userId);
+                } catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                }
+
+                if (context.mounted) refreshConnections(ref);
+              },
+            ),
+          ),
+        );
+    }
 
     return _AsyncList(
       value: ref.watch(sentRequestsProvider),
@@ -274,10 +421,7 @@ class _SentTab extends ConsumerWidget {
             title: Text(request.displayName, style: Theme.of(context).textTheme.titleMedium),
             subtitle: Text('Requested ${formatChatListTime(request.createdAt)}'),
             onTap: () => context.push('/discover/${request.userId}'),
-            trailing: TextButton(
-              onPressed: () => _run(context, ref, () => repository.cancel(request.id)),
-              child: const Text('Cancel'),
-            ),
+            trailing: TextButton(onPressed: () => withdraw(request), child: const Text('Withdraw')),
           ),
         );
       },

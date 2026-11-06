@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/feedback.dart';
 import '../auth/session_controller.dart';
 import '../onboarding/onboarding_providers.dart';
 import 'user_info.dart';
@@ -18,18 +19,28 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _savingPrivacy = false;
-  bool _leaving = false;
+  bool _endingEnrollment = false;
+
+  /// Which account action is running, so only its button shows a spinner while all of them are disabled.
+  _AccountAction? _leaving;
 
   Future<void> _updatePrivacy(UserInfo user, PrivacySettings settings) async {
     final messenger = ScaffoldMessenger.of(context);
+    final session = ref.read(sessionProvider.notifier);
 
+    // Show the choice straight away and roll back if the API refuses it.
+    session.setUser(user.withPrivacy(settings));
     setState(() => _savingPrivacy = true);
 
     try {
       final saved = await ref.read(profileRepositoryProvider).updatePrivacy(settings);
 
-      ref.read(sessionProvider.notifier).setUser(user.withPrivacy(saved));
+      session.setUser(user.withPrivacy(saved));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Privacy settings saved')));
     } catch (e) {
+      session.setUser(user);
       messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
     } finally {
       if (mounted) setState(() => _savingPrivacy = false);
@@ -38,41 +49,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// Confirms, then runs [action], which ends the session. The router then leaves this screen.
   Future<void> _leave({
+    required _AccountAction kind,
     required String title,
     required String message,
     required String confirmLabel,
     required Future<void> Function() action,
+    String? requireText,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: Text(confirmLabel),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+      requireText: requireText,
     );
 
-    if (confirmed != true) return;
+    if (!confirmed || !mounted) return;
 
-    setState(() => _leaving = true);
+    setState(() => _leaving = kind);
 
     try {
       await action();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
-      if (mounted) setState(() => _leaving = false);
+      if (mounted) setState(() => _leaving = null);
+    }
+  }
+
+  Future<void> _signOut() async {
+    setState(() => _leaving = _AccountAction.signOut);
+
+    try {
+      await ref.read(sessionProvider.notifier).signOut();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+        setState(() => _leaving = null);
+      }
     }
   }
 
   Future<void> _deactivateAccount() => _leave(
+        kind: _AccountAction.deactivate,
         title: 'Deactivate your account?',
         message: 'Your profile will be hidden and you\'ll be signed out on every device. '
             'Sign in again any time to reactivate it.',
@@ -81,28 +100,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
 
   Future<void> _deleteAccount() => _leave(
+        kind: _AccountAction.delete,
         title: 'Delete your account?',
-        message: 'Your profile, studies and university emails will be removed and you\'ll be signed out on every device. '
-            'Signing in again will start a brand-new account.',
+        message: 'This can\'t be undone. Your profile, studies and university emails will be removed and you\'ll be '
+            'signed out on every device. Signing in again will start a brand-new account.\n\n'
+            'If you only want a break, deactivate your account instead.',
         confirmLabel: 'Delete',
+        requireText: 'DELETE',
         action: ref.read(sessionProvider.notifier).deleteAccount,
       );
 
   Future<void> _endEnrollment(String enrollmentId) async {
+    if (_endingEnrollment) return;
+
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('End your enrollment?'),
-        content: const Text('Use this when you graduate or change studies. You\'ll set up your studies again next.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End enrollment')),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'End your enrollment?',
+      message: 'Use this when you graduate or change studies. You\'ll be taken to set up your studies again next.',
+      confirmLabel: 'End enrollment',
     );
 
-    if (confirmed != true) return;
+    if (!confirmed || !mounted) return;
+
+    setState(() => _endingEnrollment = true);
 
     try {
       await ref.read(onboardingRepositoryProvider).endEnrollment(enrollmentId);
@@ -110,6 +131,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref.read(sessionProvider.notifier).reload();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _endingEnrollment = false);
     }
   }
 
@@ -117,7 +140,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider).value;
 
-    if (user == null) return const SizedBox.shrink();
+    if (user == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -220,33 +243,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                           title: const Text('End enrollment'),
                           subtitle: Text('Graduated or switching studies at ${enrollment.university.name}?'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => _endEnrollment(enrollment.id),
+                          trailing: _endingEnrollment
+                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                              : const Icon(Icons.chevron_right),
+                          onTap: _endingEnrollment ? null : () => _endEnrollment(enrollment.id),
                         ),
                       ),
                     ],
                     const SizedBox(height: 24),
                     OutlinedButton.icon(
-                      onPressed: _leaving ? null : () => ref.read(sessionProvider.notifier).signOut(),
-                      icon: const Icon(Icons.logout),
+                      onPressed: _leaving != null ? null : _signOut,
+                      icon: _leaving == _AccountAction.signOut
+                          ? SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: scheme.primary),
+                            )
+                          : const Icon(Icons.logout),
                       label: const Text('Sign out'),
                     ),
                     const SizedBox(height: 32),
                     const SectionLabel('Danger zone'),
                     const SizedBox(height: 12),
                     OutlinedButton(
-                      onPressed: _leaving ? null : _deactivateAccount,
+                      onPressed: _leaving != null ? null : _deactivateAccount,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.danger,
                         side: const BorderSide(color: AppColors.dangerBorder, width: 2),
                       ),
-                      child: const Text('Deactivate account'),
+                      child: _leaving == _AccountAction.deactivate
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.danger),
+                            )
+                          : const Text('Deactivate account'),
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: _leaving ? null : _deleteAccount,
+                      onPressed: _leaving != null ? null : _deleteAccount,
                       style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-                      child: _leaving ? const ButtonSpinner() : const Text('Delete account'),
+                      child: _leaving == _AccountAction.delete ? const ButtonSpinner() : const Text('Delete account'),
                     ),
                   ],
                 ),
@@ -258,6 +295,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 }
+
+enum _AccountAction { signOut, deactivate, delete }
 
 class _AudiencePicker extends StatelessWidget {
   const _AudiencePicker({

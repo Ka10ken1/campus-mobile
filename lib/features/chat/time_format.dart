@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 String _twoDigits(int value) => value.toString().padLeft(2, '0');
 
 /// "14:05", for a message bubble.
@@ -25,5 +23,10 @@ String formatDay(DateTime time, {DateTime? now}) {
   return '${_twoDigits(time.day)}/${_twoDigits(time.month)}/${time.year}';
 }
 
-int _daysAgo(DateTime time, DateTime? now) =>
-    DateUtils.dateOnly(now ?? DateTime.now()).difference(DateUtils.dateOnly(time)).inDays;
+/// Whole calendar days between [time] and [now]. Compares the dates as UTC so a daylight-saving
+/// change (a 23 or 25 hour day) can't make the difference come out a day short.
+int _daysAgo(DateTime time, DateTime? now) {
+  final today = now ?? DateTime.now();
+
+  return DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(time.year, time.month, time.day)).inDays;
+}

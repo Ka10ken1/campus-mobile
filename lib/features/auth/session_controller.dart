@@ -32,7 +32,7 @@ class SessionController extends AsyncNotifier<UserInfo?> {
   }
 
   /// Errors are thrown to the caller so the sign-in screen can show them.
-  Future<void> signInWithGoogleIdToken(String idToken) async {
+  Future<void> _signInWithIdToken(String idToken) async {
     await ref.read(authRepositoryProvider).loginWithGoogle(idToken);
 
     state = AsyncData(await ref.read(profileRepositoryProvider).getUserInfo());
@@ -41,7 +41,7 @@ class SessionController extends AsyncNotifier<UserInfo?> {
   Future<void> signInWithGoogle() async {
     final idToken = await ref.read(googleSignInServiceProvider).signIn();
 
-    await signInWithGoogleIdToken(idToken);
+    await _signInWithIdToken(idToken);
   }
 
   /// Re-fetches the user, e.g. after onboarding changes their enrollment.

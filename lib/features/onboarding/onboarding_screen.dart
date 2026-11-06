@@ -8,11 +8,19 @@ import 'email_forms.dart';
 import 'enrollment_form.dart';
 import 'onboarding_providers.dart';
 
-class OnboardingScreen extends ConsumerWidget {
+class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  // Lets someone who has already verified an email add another one, e.g. after a typo or a transfer.
+  var _addingEmail = false;
+
+  @override
+  Widget build(BuildContext context) {
     final emails = ref.watch(universityEmailsProvider);
 
     return Scaffold(
@@ -49,7 +57,10 @@ class OnboardingScreen extends ConsumerWidget {
             final verified = items.where((email) => email.isVerified).toList();
             final pending = items.where((email) => !email.isVerified).toList();
 
+            final showVerification = verified.isEmpty || _addingEmail;
+
             return ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
               children: [
                 Center(
@@ -57,7 +68,7 @@ class OnboardingScreen extends ConsumerWidget {
                     constraints: const BoxConstraints(maxWidth: 480),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: verified.isNotEmpty
+                      children: !showVerification
                           ? [
                               const _StepProgress(step: 2),
                               const SizedBox(height: 24),
@@ -68,8 +79,23 @@ class OnboardingScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 28),
                               EnrollmentForm(verifiedEmails: verified),
+                              const SizedBox(height: 12),
+                              TextButton.icon(
+                                onPressed: () => setState(() => _addingEmail = true),
+                                icon: const Icon(Icons.add),
+                                label: const Text('Use another university email'),
+                              ),
                             ]
                           : [
+                              if (verified.isNotEmpty)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: () => setState(() => _addingEmail = false),
+                                    icon: const Icon(Icons.arrow_back),
+                                    label: const Text('Back to my studies'),
+                                  ),
+                                ),
                               const _StepProgress(step: 1),
                               const SizedBox(height: 24),
                               const _StepHeader(
@@ -115,7 +141,10 @@ class _StepProgress extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Column(
+    return Semantics(
+      label: 'Step $step of $_total',
+      excludeSemantics: true,
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -140,6 +169,7 @@ class _StepProgress extends StatelessWidget {
           ],
         ),
       ],
+    ),
     );
   }
 }

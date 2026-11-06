@@ -37,7 +37,7 @@ class GoogleSignInService {
 
       return idToken;
     } on GoogleSignInException catch (e) {
-      debugPrint('Google sign-in failed: code=${e.code} description=${e.description}');
+      if (kDebugMode) debugPrint('Google sign-in failed: code=${e.code} description=${e.description}');
 
       if (e.code == GoogleSignInExceptionCode.canceled) throw SignInCancelled();
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 
 import '../../core/api_client.dart';
@@ -19,6 +20,10 @@ class ChatRealtime {
   final _requestAccepted = StreamController<ConnectionEvent>.broadcast();
   final _groupChanged = StreamController<String>.broadcast();
   final _resynced = StreamController<void>.broadcast();
+
+  /// True while the live connection is down (reconnecting or retrying), so screens can say so.
+  /// Stays false until the first connection attempt fails, to avoid a flash of "offline" on launch.
+  final offline = ValueNotifier<bool>(false);
 
   HubConnection? _connection;
   Timer? _retry;
@@ -51,24 +56,31 @@ class ChatRealtime {
         .withAutomaticReconnect(retryDelays: [0, 2000, 5000, 10000, 30000])
         .build();
 
-    connection.on('MessageReceived', (args) {
+    connection.on('MessageReceived', _safely((args) {
       _messages.add(ChatMessage.fromJson(args!.first as Map<String, dynamic>));
-    });
-    connection.on('ConversationRead', (args) {
+    }));
+    connection.on('ConversationRead', _safely((args) {
       _reads.add(ConversationRead.fromJson(args!.first as Map<String, dynamic>));
-    });
-    connection.on('GroupChanged', (args) {
+    }));
+    connection.on('GroupChanged', _safely((args) {
       _groupChanged.add(args!.first as String);
-    });
-    connection.on('ConnectionRequestReceived', (args) {
+    }));
+    connection.on('ConnectionRequestReceived', _safely((args) {
       _requestReceived.add(ConnectionEvent.fromJson(args!.first as Map<String, dynamic>));
-    });
-    connection.on('ConnectionRequestAccepted', (args) {
+    }));
+    connection.on('ConnectionRequestAccepted', _safely((args) {
       _requestAccepted.add(ConnectionEvent.fromJson(args!.first as Map<String, dynamic>));
+    }));
+    connection.onreconnecting(({error}) => offline.value = true);
+    connection.onreconnected(({connectionId}) {
+      offline.value = false;
+      _resynced.add(null);
     });
-    connection.onreconnected(({connectionId}) => _resynced.add(null));
     // The built-in reconnect gives up after its last delay; keep trying slowly after that.
-    connection.onclose(({error}) => _scheduleRetry());
+    connection.onclose(({error}) {
+      if (_wanted) offline.value = true;
+      _scheduleRetry();
+    });
 
     _connection = connection;
 
@@ -78,6 +90,7 @@ class ChatRealtime {
   Future<void> disconnect() async {
     _wanted = false;
     _everConnected = false;
+    offline.value = false;
     _retry?.cancel();
 
     final connection = _connection;
@@ -94,9 +107,11 @@ class ChatRealtime {
     try {
       await connection.start();
 
+      offline.value = false;
       if (_everConnected) _resynced.add(null);
       _everConnected = true;
     } catch (_) {
+      offline.value = true;
       _scheduleRetry();
     }
   }
@@ -106,6 +121,17 @@ class ChatRealtime {
 
     _retry?.cancel();
     _retry = Timer(const Duration(seconds: 15), _start);
+  }
+
+  /// A malformed event from the server must not throw inside the socket callback; drop it instead.
+  MethodInvocationFunc _safely(void Function(List<Object?>? args) handler) {
+    return (args) {
+      try {
+        handler(args);
+      } catch (e) {
+        if (kDebugMode) debugPrint('Ignored malformed chat event: $e');
+      }
+    };
   }
 
   Future<String> _accessToken() async => await _client.freshAccessToken() ?? '';

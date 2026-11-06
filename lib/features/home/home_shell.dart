@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../chat/chat_providers.dart';
 import '../chat/chat_realtime.dart';
 import '../chat/models.dart';
+import '../connections/connections_providers.dart';
+import '../connections/models.dart';
 
 /// Bottom navigation between the signed-in tabs; each tab keeps its own navigation stack.
 /// The chat connection lives as long as this shell, i.e. while the user is signed in and enrolled.
@@ -22,13 +24,66 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   late final ChatRealtime _realtime;
   late final StreamSubscription<Conversation> _addedToGroup;
+  late final StreamSubscription<ConnectionEvent> _requestReceived;
+  late final StreamSubscription<ConnectionEvent> _requestAccepted;
 
   @override
   void initState() {
     super.initState();
     _realtime = ref.read(chatRealtimeProvider)..connect();
     _addedToGroup = ref.read(addedToGroupProvider).stream.listen(_onAddedToGroup);
+    _requestReceived = _realtime.connectionRequestReceived.listen(_onRequestReceived);
+    _requestAccepted = _realtime.connectionRequestAccepted.listen(_onRequestAccepted);
   }
+
+  /// Looks up who an event is about. The lists refresh on the same event, so wait for them.
+  Future<void> _notify({
+    required Future<String?> Function() name,
+    required String Function(String name) message,
+    required String actionLabel,
+    required String route,
+  }) async {
+    String? who;
+
+    try {
+      who = await name();
+    } catch (_) {
+      // The lists may fail to load; fall back to a generic message.
+    }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message(who ?? 'Someone')),
+          action: SnackBarAction(label: actionLabel, onPressed: () => context.push(route)),
+        ),
+      );
+  }
+
+  void _onRequestReceived(ConnectionEvent event) => _notify(
+        name: () async {
+          final requests = await ref.read(incomingRequestsProvider.future);
+
+          return requests.where((x) => x.userId == event.userId).firstOrNull?.displayName;
+        },
+        message: (name) => '$name wants to connect',
+        actionLabel: 'View',
+        route: '/profile/connections',
+      );
+
+  void _onRequestAccepted(ConnectionEvent event) => _notify(
+        name: () async {
+          final connections = await ref.read(connectionsProvider.future);
+
+          return connections.where((x) => x.userId == event.userId).firstOrNull?.displayName;
+        },
+        message: (name) => '$name accepted your request',
+        actionLabel: 'View',
+        route: '/discover/${event.userId}',
+      );
 
   void _onAddedToGroup(Conversation group) {
     if (!mounted) return;
@@ -46,6 +101,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void dispose() {
     _addedToGroup.cancel();
+    _requestReceived.cancel();
+    _requestAccepted.cancel();
     _realtime.disconnect();
     super.dispose();
   }
@@ -74,15 +131,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             NavigationDestination(
               icon: Badge(
                 isLabelVisible: unreadChats > 0,
-                label: Text('$unreadChats'),
+                label: Text(unreadChats > 99 ? '99+' : '$unreadChats'),
                 child: const Icon(Icons.chat_bubble_outline),
               ),
               selectedIcon: Badge(
                 isLabelVisible: unreadChats > 0,
-                label: Text('$unreadChats'),
+                label: Text(unreadChats > 99 ? '99+' : '$unreadChats'),
                 child: const Icon(Icons.chat_bubble),
               ),
               label: 'Chats',
+              tooltip: unreadChats > 0 ? 'Chats, $unreadChats unread' : 'Chats',
             ),
             const NavigationDestination(
               icon: Icon(Icons.person_outline),

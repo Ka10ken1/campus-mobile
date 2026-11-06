@@ -8,6 +8,7 @@ import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
 import '../connections/connections_providers.dart';
 import 'chat_providers.dart';
+import 'connection_banner.dart';
 import 'models.dart';
 import 'time_format.dart';
 
@@ -67,10 +68,14 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 8),
+            const ConnectionBanner(),
             const _RequestsBanner(),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-              child: Row(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   for (final (filter, label) in [
                     (_ChatFilter.all, 'All'),
@@ -82,7 +87,6 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                       selected: _filter == filter,
                       onSelected: (_) => setState(() => _filter = filter),
                     ),
-                    const SizedBox(width: 8),
                   ],
                 ],
               ),
@@ -140,18 +144,29 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                               if (visible.isEmpty)
                                 Padding(
                                   padding: const EdgeInsets.all(32),
-                                  child: Text(
-                                    query.isNotEmpty
-                                        ? 'No chats match "$_query".'
-                                        : switch (_filter) {
-                                            _ChatFilter.groups => 'No groups yet. Start one with your connections.',
-                                            _ChatFilter.unread => 'You\'re all caught up.',
-                                            _ChatFilter.all => 'No chats yet.',
-                                          },
-                                    textAlign: TextAlign.center,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        query.isNotEmpty
+                                            ? 'No chats match "$_query".'
+                                            : switch (_filter) {
+                                                _ChatFilter.groups => 'No groups yet. Start one with your connections.',
+                                                _ChatFilter.unread => 'You\'re all caught up.',
+                                                _ChatFilter.all => 'No chats yet.',
+                                              },
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.bodyMedium?.copyWith(
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      if (query.isEmpty && _filter == _ChatFilter.groups) ...[
+                                        const SizedBox(height: 12),
+                                        OutlinedButton(
+                                          onPressed: () => context.push('/chats/new-group'),
+                                          child: const Text('Create a group'),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               for (final conversation in visible)
@@ -300,7 +315,13 @@ class _ConversationTile extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           if (unread)
-            Badge(label: Text('${conversation.unreadCount}'), backgroundColor: scheme.primary)
+            Semantics(
+              label: '${conversation.unreadCount} unread',
+              child: Badge(
+                label: Text(conversation.unreadCount > 99 ? '99+' : '${conversation.unreadCount}'),
+                backgroundColor: scheme.primary,
+              ),
+            )
           else
             const SizedBox(height: 16),
         ],
@@ -333,6 +354,13 @@ class _EmptyChats extends StatelessWidget {
         const SizedBox(height: 20),
         Center(
           child: FilledButton(onPressed: () => context.go('/discover'), child: const Text('Go to Discover')),
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: OutlinedButton(
+            onPressed: () => context.push('/chats/new-group'),
+            child: const Text('Create a group'),
+          ),
         ),
       ],
     );

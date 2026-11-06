@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/feedback.dart';
 import '../chat/chat_providers.dart';
 import '../auth/session_controller.dart';
 import '../connections/connections_providers.dart';
@@ -42,36 +43,57 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   }
 
   Future<void> _message() => _run(() async {
-        final conversation = await ref.read(chatRepositoryProvider).startConversation(id);
+    final conversation = await ref.read(chatRepositoryProvider).startConversation(id);
 
-        if (mounted) context.push('/chats/${conversation.id}');
-      });
+    if (mounted) context.push('/chats/${conversation.id}');
+  });
 
   Future<void> _connection(Future<void> Function() action) => _run(() async {
-        await action();
-        refreshConnections(ref, profileId: id);
-      });
+    await action();
+    refreshConnections(ref, profileId: id);
+  });
 
   Future<void> _removeConnection(StudentProfile student) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove ${student.displayName}?'),
-        content: const Text('You\'ll no longer be connected. You can send a new request later.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Remove ${student.displayName}?',
+      message: 'You\'ll no longer be connected. You can send a new request later.',
+      confirmLabel: 'Remove',
     );
 
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     await _connection(() => ref.read(connectionsRepositoryProvider).removeConnection(id));
+
+    if (mounted) showInfoSnack(context, 'Removed ${student.displayName}');
+  }
+
+  /// Withdraws my pending request, with a way to send it again.
+  Future<void> _cancelRequest(StudentProfile student, String requestId) async {
+    final connections = ref.read(connectionsRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+
+    await _connection(() => connections.cancel(requestId));
+
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Request cancelled'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              try {
+                await connections.sendRequest(id);
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+              }
+
+              if (mounted) refreshConnections(ref, profileId: id);
+            },
+          ),
+        ),
+      );
   }
 
   Widget? _actions(StudentProfile student) {
@@ -81,46 +103,46 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
     final messageButton = !student.canMessage
         ? null
         : connection == null
-            ? OutlinedButton.icon(
-                onPressed: _busy ? null : _message,
-                icon: const Icon(Icons.chat_bubble_outline),
-                label: const Text('Message'),
-              )
-            : FilledButton.icon(
-                onPressed: _busy ? null : _message,
-                icon: _busy ? const ButtonSpinner() : const Icon(Icons.chat_bubble_outline),
-                label: const Text('Message'),
-              );
+        ? OutlinedButton.icon(
+            onPressed: _busy ? null : _message,
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: const Text('Message'),
+          )
+        : FilledButton.icon(
+            onPressed: _busy ? null : _message,
+            icon: _busy ? const ButtonSpinner() : const Icon(Icons.chat_bubble_outline),
+            label: const Text('Message'),
+          );
 
     final connectionAction = switch (connection) {
       null => FilledButton.icon(
-          onPressed: _busy ? null : () => _connection(() => connections.sendRequest(id)),
-          icon: _busy ? const ButtonSpinner() : const Icon(Icons.person_add_alt_1_outlined),
-          label: const Text('Connect'),
-        ),
+        onPressed: _busy ? null : () => _connection(() => connections.sendRequest(id)),
+        icon: _busy ? const ButtonSpinner() : const Icon(Icons.person_add_alt_1_outlined),
+        label: const Text('Connect'),
+      ),
       ProfileConnection(isAccepted: true) => null,
       ProfileConnection(isIncoming: true) => Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _busy ? null : () => _connection(() => connections.decline(connection.requestId)),
-                child: const Text('Decline'),
-              ),
+        spacing: 12,
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _busy ? null : () => _connection(() => connections.decline(connection.requestId)),
+              child: const Text('Decline'),
             ),
-            Expanded(
-              child: FilledButton(
-                onPressed: _busy ? null : () => _connection(() => connections.accept(connection.requestId)),
-                child: const Text('Accept'),
-              ),
+          ),
+          Expanded(
+            child: FilledButton(
+              onPressed: _busy ? null : () => _connection(() => connections.accept(connection.requestId)),
+              child: const Text('Accept'),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
       ProfileConnection() => OutlinedButton.icon(
-          onPressed: _busy ? null : () => _connection(() => connections.cancel(connection.requestId)),
-          icon: const Icon(Icons.schedule),
-          label: const Text('Request sent · Cancel'),
-        ),
+        onPressed: _busy ? null : () => _cancelRequest(student, connection.requestId),
+        icon: const Icon(Icons.schedule),
+        label: const Text('Cancel request'),
+      ),
     };
 
     final buttons = <Widget>[?connectionAction, ?messageButton];
@@ -137,37 +159,77 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   }
 
   Future<void> _block(StudentProfile student) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Block ${student.displayName}?'),
-        content: const Text(
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Block ${student.displayName}?',
+      message:
           'They won\'t be able to message you or find you in Discover, and you won\'t see them either. '
-          'They aren\'t told that you blocked them.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Block'),
-          ),
-        ],
-      ),
+          'They aren\'t told that you blocked them. You can unblock them later from Settings.',
+      confirmLabel: 'Block',
     );
 
-    if (confirmed != true) return;
+    if (!confirmed || !mounted) return;
+
+    final chat = ref.read(chatRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
 
     await _run(() async {
-      await ref.read(chatRepositoryProvider).block(id);
+      await chat.block(id);
       refreshConnections(ref, profileId: id);
     });
+
+    // _run reports failures itself; only confirm if the profile now reads as blocked.
+    if (!mounted || ref.read(studentProfileProvider(id)).value?.isBlocked != true) return;
+
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Blocked ${student.displayName}'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              try {
+                await chat.unblock(id);
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+              }
+
+              if (mounted) ref.invalidate(studentProfileProvider(id));
+            },
+          ),
+        ),
+      );
   }
 
-  Future<void> _unblock() => _run(() async {
-        await ref.read(chatRepositoryProvider).unblock(id);
-        ref.invalidate(studentProfileProvider(id));
-      });
+  Future<void> _unblock(StudentProfile student) async {
+    await _run(() async {
+      await ref.read(chatRepositoryProvider).unblock(id);
+      ref.invalidate(studentProfileProvider(id));
+    });
+
+    if (mounted) showInfoSnack(context, 'Unblocked ${student.displayName}');
+  }
+
+  Widget _blockedNotice(StudentProfile student) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Text(
+          'You blocked ${student.displayName}. They can\'t message you.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _unblock(student),
+          icon: const Icon(Icons.lock_open_outlined),
+          label: const Text('Unblock'),
+        ),
+      ],
+    );
+  }
 
   Widget _circleButton({required IconData icon, required String tooltip, required VoidCallback? onPressed}) {
     return IconButton(
@@ -210,13 +272,8 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                       onTap: () => _removeConnection(student),
                     ),
                   student.isBlocked
-                      ? menuItem(icon: Icons.lock_open_outlined, label: 'Unblock', onTap: _unblock)
-                      : menuItem(
-                          icon: Icons.block,
-                          label: 'Block',
-                          destructive: true,
-                          onTap: () => _block(student),
-                        ),
+                      ? menuItem(icon: Icons.lock_open_outlined, label: 'Unblock', onTap: () => _unblock(student))
+                      : menuItem(icon: Icons.block, label: 'Block', destructive: true, onTap: () => _block(student)),
                 ],
               ),
           ],
@@ -271,40 +328,44 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
           final enrollment = student.currentEnrollment;
           final mine = me?.currentEnrollment;
 
-          return ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              Stack(
-                children: [
-                  Positioned(top: 0, left: 0, right: 0, height: coverHeight, child: const _Cover()),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(20, coverHeight - 44, 20, 32),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 480),
-                        child: ProfileView(
-                          displayName: student.displayName,
-                          avatarUrl: student.avatarUrl,
-                          isStudent: student.isStudent,
-                          bio: student.bio,
-                          interests: student.interests,
-                          canTeach: student.canTeach,
-                          wantsToLearn: student.wantsToLearn,
-                          myCanTeach: {for (final skill in me?.canTeach ?? <String>[]) skill.toLowerCase()},
-                          myWantsToLearn: {for (final skill in me?.wantsToLearn ?? <String>[]) skill.toLowerCase()},
-                          enrollment: enrollment,
-                          sharedInterests: myInterests,
-                          sameUniversity: enrollment != null && enrollment.university == mine?.university,
-                          sameField: enrollment != null && enrollment.fieldOfStudy == mine?.fieldOfStudy,
-                          action: student.isBlocked ? null : _actions(student),
+          return RefreshIndicator(
+            onRefresh: () => ref.refresh(studentProfileProvider(id).future),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              children: [
+                Stack(
+                  children: [
+                    Positioned(top: 0, left: 0, right: 0, height: coverHeight, child: const _Cover()),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(20, coverHeight - 44, 20, 32),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480),
+                          child: ProfileView(
+                            displayName: student.displayName,
+                            avatarUrl: student.avatarUrl,
+                            isStudent: student.isStudent,
+                            bio: student.bio,
+                            interests: student.interests,
+                            canTeach: student.canTeach,
+                            wantsToLearn: student.wantsToLearn,
+                            myCanTeach: {for (final skill in me?.canTeach ?? <String>[]) skill.toLowerCase()},
+                            myWantsToLearn: {for (final skill in me?.wantsToLearn ?? <String>[]) skill.toLowerCase()},
+                            enrollment: enrollment,
+                            sharedInterests: myInterests,
+                            sameUniversity: enrollment != null && enrollment.university == mine?.university,
+                            sameField: enrollment != null && enrollment.fieldOfStudy == mine?.fieldOfStudy,
+                            action: student.isBlocked ? _blockedNotice(student) : _actions(student),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(top: 0, left: 0, right: 0, child: _topBar(student)),
-                ],
-              ),
-            ],
+                    Positioned(top: 0, left: 0, right: 0, child: _topBar(student)),
+                  ],
+                ),
+              ],
+            ),
           );
         },
       ),
