@@ -14,6 +14,9 @@ import 'onboarding_providers.dart';
 
 final _yearFormatters = [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)];
 
+const _earliestYear = 1990;
+const _longestDegreeYears = 10;
+
 class EnrollmentForm extends ConsumerStatefulWidget {
   const EnrollmentForm({super.key, required this.verifiedEmails});
 
@@ -27,8 +30,12 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
   late UniversityEmail _email = widget.verifiedEmails.first;
   FieldOfStudy? _field;
   DegreeLevel _degree = DegreeLevel.bachelor;
-  final _startYear = TextEditingController(text: DateTime.now().year.toString());
+  final _startYear = TextEditingController();
   final _graduationYear = TextEditingController();
+
+  String? _fieldError;
+  String? _startYearError;
+  String? _graduationError;
 
   @override
   void dispose() {
@@ -42,19 +49,39 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
     final graduationText = _graduationYear.text.trim();
     final graduationYear = graduationText.isEmpty ? null : int.tryParse(graduationText);
 
-    String? problem;
+    // Check everything at once so each problem shows next to its own field.
+    final thisYear = DateTime.now().year;
+    String? fieldError;
+    String? startYearError;
+    String? graduationError;
 
-    if (_field == null) {
-      problem = 'Choose your field of study.';
-    } else if (startYear == null) {
-      problem = 'Enter the year you started.';
-    } else if (graduationText.isNotEmpty && graduationYear == null) {
-      problem = 'Enter a valid graduation year.';
-    } else if (graduationYear != null && graduationYear < startYear) {
-      problem = 'Graduation can\'t be before the start year.';
+    if (_field == null) fieldError = 'Choose your field of study.';
+
+    if (startYear == null) {
+      startYearError = 'Enter the year you started.';
+    } else if (startYear < _earliestYear || startYear > thisYear + 1) {
+      startYearError = 'Enter a year between $_earliestYear and ${thisYear + 1}.';
     }
 
-    if (problem != null) return showError(problem);
+    if (graduationText.isNotEmpty) {
+      if (graduationYear == null) {
+        graduationError = 'Enter a valid year.';
+      } else if (startYear != null && graduationYear < startYear) {
+        graduationError = 'Can\'t be before the start year.';
+      } else if (startYear != null && graduationYear > startYear + _longestDegreeYears) {
+        graduationError = 'That\'s too far after the start year.';
+      }
+    }
+
+    if (fieldError != null || startYearError != null || graduationError != null) {
+      setState(() {
+        _fieldError = fieldError;
+        _startYearError = startYearError;
+        _graduationError = graduationError;
+      });
+
+      return;
+    }
 
     await runAction(() async {
       await ref.read(onboardingRepositoryProvider).createEnrollment(
@@ -112,19 +139,31 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
             value: _field,
             valueLabel: _field?.name,
             options: [for (final field in items) PickerOption(value: field, label: field.name)],
-            onChanged: (value) => setState(() => _field = value),
+            onChanged: (value) => setState(() {
+              _field = value;
+              _fieldError = null;
+            }),
           ),
           loading: () => const Padding(
             padding: EdgeInsets.all(16),
             child: Center(child: CircularProgressIndicator()),
           ),
           error: (e, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(ApiException.from(e).message),
+              ErrorBanner(message: ApiException.from(e).message),
               TextButton(onPressed: () => ref.invalidate(fieldsOfStudyProvider), child: const Text('Retry')),
             ],
           ),
         ),
+        if (_fieldError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(_fieldError!, style: theme.textTheme.bodySmall?.copyWith(color: scheme.error)),
+            ),
+          ),
         const SizedBox(height: 20),
         Text('Degree', style: theme.textTheme.labelLarge),
         const SizedBox(height: 8),
@@ -136,13 +175,23 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
         ),
         const SizedBox(height: 20),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: TextField(
                 controller: _startYear,
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
                 inputFormatters: _yearFormatters,
-                decoration: const InputDecoration(labelText: 'Start year'),
+                onChanged: (_) {
+                  if (_startYearError != null) setState(() => _startYearError = null);
+                },
+                decoration: InputDecoration(
+                  labelText: 'Start year',
+                  hintText: 'e.g. ${DateTime.now().year}',
+                  errorText: _startYearError,
+                  errorMaxLines: 2,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -150,8 +199,17 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
               child: TextField(
                 controller: _graduationYear,
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
                 inputFormatters: _yearFormatters,
-                decoration: const InputDecoration(labelText: 'Graduation (optional)'),
+                onChanged: (_) {
+                  if (_graduationError != null) setState(() => _graduationError = null);
+                },
+                onSubmitted: (_) => busy ? null : _submit(),
+                decoration: InputDecoration(
+                  labelText: 'Graduation (optional)',
+                  errorText: _graduationError,
+                  errorMaxLines: 2,
+                ),
               ),
             ),
           ],

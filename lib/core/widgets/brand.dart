@@ -147,17 +147,17 @@ class UserAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: background,
-      backgroundImage: url == null ? null : NetworkImage(url!),
-      child: url == null
-          ? Text(
-              initial,
-              style: GoogleFonts.bricolageGrotesque(
-                fontSize: radius * 0.8,
-                fontWeight: FontWeight.w800,
-                color: foreground,
-              ),
-            )
-          : null,
+      // The photo is drawn over the initials, so a missing or broken image falls back to them.
+      foregroundImage: url == null ? null : NetworkImage(url!),
+      onForegroundImageError: url == null ? null : (_, _) {},
+      child: Text(
+        initial,
+        style: GoogleFonts.bricolageGrotesque(
+          fontSize: radius * 0.8,
+          fontWeight: FontWeight.w800,
+          color: foreground,
+        ),
+      ),
     );
   }
 }
@@ -266,6 +266,11 @@ class ButtonSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5));
+    // Buttons set the icon colour to their foreground, so the spinner stays visible on any fill.
+    return SizedBox(
+      width: 22,
+      height: 22,
+      child: CircularProgressIndicator(strokeWidth: 2.5, color: IconTheme.of(context).color),
+    );
   }
 }

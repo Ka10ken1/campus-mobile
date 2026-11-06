@@ -3,20 +3,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/feedback.dart';
 import 'chat_providers.dart';
 
 class BlockedUsersScreen extends ConsumerWidget {
   const BlockedUsersScreen({super.key});
 
-  Future<void> _unblock(BuildContext context, WidgetRef ref, String userId) async {
+  Future<void> _unblock(BuildContext context, WidgetRef ref, String userId, String name) async {
     final messenger = ScaffoldMessenger.of(context);
+    final chat = ref.read(chatRepositoryProvider);
 
     try {
-      await ref.read(chatRepositoryProvider).unblock(userId);
+      await chat.unblock(userId);
       ref.invalidate(blockedUsersProvider);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+      return;
     }
+
+    if (!context.mounted) return;
+
+    showUndoSnack(context, 'Unblocked $name', () async {
+      try {
+        await chat.block(userId);
+        ref.invalidate(blockedUsersProvider);
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+      }
+    });
   }
 
   @override
@@ -64,9 +78,14 @@ class BlockedUsersScreen extends ConsumerWidget {
                   return ListTile(
                     leading: UserAvatar(name: user.displayName, url: user.avatarUrl),
                     title: Text(user.displayName),
-                    trailing: TextButton(
-                      onPressed: () => _unblock(context, ref, user.id),
-                      child: const Text('Unblock'),
+                    trailing: Semantics(
+                      button: true,
+                      label: 'Unblock ${user.displayName}',
+                      excludeSemantics: true,
+                      child: TextButton(
+                        onPressed: () => _unblock(context, ref, user.id, user.displayName),
+                        child: const Text('Unblock'),
+                      ),
                     ),
                   );
                 },

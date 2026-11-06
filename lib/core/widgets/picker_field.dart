@@ -54,7 +54,13 @@ class PickerField<T extends Object> extends StatelessWidget {
     final text = valueLabel ?? (value == null ? anyLabel : null);
     final isAny = value == null && anyLabel != null;
 
-    return InkWell(
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      value: text ?? '',
+      excludeSemantics: true,
+      child: InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: enabled ? () => _open(context) : null,
       child: InputDecorator(
@@ -73,6 +79,7 @@ class PickerField<T extends Object> extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyLarge?.copyWith(color: isAny ? theme.colorScheme.onSurfaceVariant : null),
               ),
+      ),
       ),
     );
   }

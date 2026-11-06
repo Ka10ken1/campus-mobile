@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,10 +9,12 @@ import '../../core/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/feedback.dart';
 import '../auth/session_controller.dart';
 import '../groups/groups_providers.dart';
 import '../groups/models.dart';
 import 'chat_providers.dart';
+import 'connection_banner.dart';
 import 'icebreaker.dart';
 import 'models.dart';
 import 'time_format.dart';
@@ -45,9 +48,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   var _messages = <ChatMessage>[];
   var _hasMore = true;
   var _loading = false;
-  var _sending = false;
   var _loadedOnce = false;
+  var _olderFailed = false;
+  var _nextLocalId = 0;
   String? _error;
+
+  // When the other person last read this chat during this session (direct chats only).
+  DateTime? _otherReadAt;
 
   // Scrolled away from the newest message, and how many arrived since.
   var _awayFromLatest = false;
@@ -64,6 +71,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final realtime = ref.read(chatRealtimeProvider);
     _subscriptions
       ..add(realtime.messages.listen(_onMessage))
+      ..add(realtime.reads.listen(_onRead))
       ..add(realtime.resynced.listen((_) => _loadNewest()));
 
     _scroll.addListener(_onScroll);
@@ -96,6 +104,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _awayFromLatest = away;
         if (!away) _unseenNew = 0;
       });
+
+      // Messages that arrived while scrolled up count as read once the user is back at the bottom.
+      if (!away) _markRead();
     }
   }
 
@@ -130,14 +141,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _loadOlder() async {
-    if (_loading || !_hasMore || _messages.isEmpty) return;
+    if (_loading || !_hasMore || !_messages.any((m) => m.status == MessageStatus.sent)) return;
 
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _olderFailed = false;
+    });
 
     try {
       final page = await ref
           .read(chatRepositoryProvider)
-          .getMessages(widget.conversationId, before: _messages.last.id);
+          .getMessages(widget.conversationId, before: _messages.where((m) => m.status == MessageStatus.sent).last.id);
 
       if (!mounted) return;
 
@@ -146,10 +160,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _hasMore = page.hasMore;
       });
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+      if (mounted) {
+        setState(() => _olderFailed = true);
+        showInfoSnack(context, ApiException.from(e).message);
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _onRead(ConversationRead read) {
+    if (read.conversationId != widget.conversationId) return;
+    if (read.userId == ref.read(sessionProvider).value?.id) return;
+
+    setState(() => _otherReadAt = read.readAt);
   }
 
   void _onMessage(ChatMessage message) {
@@ -158,11 +182,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final fromOther = message.senderId != ref.read(sessionProvider).value?.id;
 
     setState(() {
-      _messages = _merge([message], _messages);
+      // The hub can echo my own message before the send call returns; drop the local "sending" copy.
+      final remaining = fromOther
+          ? _messages
+          : _messages.where((m) => !(m.status == MessageStatus.sending && m.body == message.body)).toList();
+
+      _messages = _merge([message], remaining);
       if (fromOther && _awayFromLatest) _unseenNew++;
     });
 
-    if (fromOther) _markRead();
+    // While scrolled up the user hasn't seen it yet; it's marked read when they return to the bottom.
+    if (fromOther && !_awayFromLatest) _markRead();
   }
 
   void _markRead() {
@@ -175,24 +205,87 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
   }
 
-  Future<void> _send() async {
-    final body = _input.text.trim();
+  /// Sends the text in the composer, or re-sends a failed message. The message shows up straight away
+  /// as "sending" and turns into a tap-to-retry bubble if it can't be delivered.
+  Future<void> _send([ChatMessage? failed]) async {
+    final body = failed?.body ?? _input.text.trim();
+    final myId = ref.read(sessionProvider).value?.id;
 
-    if (body.isEmpty || _sending) return;
+    if (body.isEmpty || myId == null) return;
 
-    setState(() => _sending = true);
+    final local = failed?.copyWith(status: MessageStatus.sending) ??
+        ChatMessage(
+          id: 'local-${_nextLocalId++}',
+          conversationId: widget.conversationId,
+          senderId: myId,
+          body: body,
+          createdAt: DateTime.now(),
+          status: MessageStatus.sending,
+        );
+
+    if (failed == null) _input.clear();
+
+    setState(() => _messages = _merge([local], _messages));
+    if (_scroll.hasClients) _jumpToLatest();
 
     try {
-      final message = await ref.read(chatRepositoryProvider).sendMessage(widget.conversationId, body);
+      final sent = await ref.read(chatRepositoryProvider).sendMessage(widget.conversationId, body);
 
       if (!mounted) return;
 
-      _input.clear();
-      setState(() => _messages = _merge([message], _messages));
+      setState(() => _messages = _merge([sent], _messages.where((m) => m.id != local.id).toList()));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
-    } finally {
-      if (mounted) setState(() => _sending = false);
+      if (!mounted) return;
+
+      setState(() => _messages = _merge([local.copyWith(status: MessageStatus.failed)], _messages));
+      showInfoSnack(context, 'Message not sent. ${ApiException.from(e).message}');
+    }
+  }
+
+  void _discard(ChatMessage message) {
+    setState(() => _messages = _messages.where((m) => m.id != message.id).toList());
+  }
+
+  Future<void> _showMessageActions(ChatMessage message) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.copy_outlined),
+              title: const Text('Copy'),
+              onTap: () => Navigator.pop(context, 'copy'),
+            ),
+            if (message.status == MessageStatus.failed) ...[
+              ListTile(
+                leading: const Icon(Icons.refresh),
+                title: const Text('Try again'),
+                onTap: () => Navigator.pop(context, 'retry'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Delete'),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    switch (action) {
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: message.body));
+        if (mounted) showInfoSnack(context, 'Message copied');
+      case 'retry':
+        unawaited(_send(message));
+      case 'delete':
+        _discard(message);
     }
   }
 
@@ -201,7 +294,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   static List<ChatMessage> _merge(List<ChatMessage> a, List<ChatMessage> b) {
     final byId = {for (final message in [...b, ...a]) message.id: message};
 
-    return byId.values.toList()..sort((x, y) => y.createdAt.compareTo(x.createdAt));
+    // Messages still being sent, or that failed, stay at the newest end however their clock compares.
+    int rank(ChatMessage message) => message.status == MessageStatus.sent ? 0 : 1;
+
+    return byId.values.toList()
+      ..sort((x, y) {
+        final byRank = rank(y).compareTo(rank(x));
+
+        return byRank != 0 ? byRank : y.createdAt.compareTo(x.createdAt);
+      });
   }
 
   @override
@@ -282,6 +383,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            const ConnectionBanner(),
+            if (_error != null && _messages.isNotEmpty)
+              Material(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: InkWell(
+                  onTap: _loadNewest,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(Icons.refresh, size: 18, color: Theme.of(context).colorScheme.onErrorContainer),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Couldn\'t refresh. Tap to retry.',
+                            style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: Stack(
                 children: [
@@ -303,8 +427,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               _Composer(
                 controller: _input,
                 focusNode: _inputFocus,
-                sending: _sending,
-                onSend: _send,
+                onSend: () => _send(),
                 hint: isGroup ? 'Message the group' : 'Message',
               ),
           ],
@@ -340,13 +463,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return Icebreaker(otherUser: otherUser, onStarter: _useStarter);
     }
 
+    // In a direct chat, mark my newest delivered message "Seen" once the other person has read past it.
+    String? seenMessageId;
+
+    if (conversation?.isGroup == false && _otherReadAt != null) {
+      final newestMine = _messages.where((m) => m.senderId == myId && m.status == MessageStatus.sent).firstOrNull;
+
+      if (newestMine != null && !_otherReadAt!.isBefore(newestMine.createdAt)) seenMessageId = newestMine.id;
+    }
+
     return ListView.builder(
       controller: _scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       reverse: true,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       itemCount: _messages.length + (_hasMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == _messages.length) {
+          if (_olderFailed) {
+            return Center(
+              child: TextButton(onPressed: _loadOlder, child: const Text('Couldn\'t load older messages. Retry')),
+            );
+          }
+
           return const Padding(
             padding: EdgeInsets.all(16),
             child: Center(child: CircularProgressIndicator()),
@@ -371,6 +510,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 mine: mine,
                 senderName: group != null && !mine && startsGroup ? sender?.displayName ?? 'Former member' : null,
                 senderColor: _senderColor(message.senderId),
+                onRetry: message.status == MessageStatus.failed ? () => _send(message) : null,
+                onLongPress: () => _showMessageActions(message),
                 leading: group == null || mine
                     ? null
                     : startsGroup
@@ -378,6 +519,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         : const SizedBox(width: 32),
               ),
             ),
+            if (message.id == seenMessageId)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, right: 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Seen',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+              ),
           ],
         );
       },
@@ -390,7 +544,15 @@ const _senderColors = [AppColors.irisDeep, Color(0xFF0B6B62), Color(0xFFA3243B),
 Color _senderColor(String userId) => _senderColors[userId.codeUnits.fold(0, (sum, unit) => sum + unit) % _senderColors.length];
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.mine, this.senderName, this.senderColor, this.leading});
+  const _Bubble({
+    required this.message,
+    required this.mine,
+    this.senderName,
+    this.senderColor,
+    this.leading,
+    this.onRetry,
+    this.onLongPress,
+  });
 
   final ChatMessage message;
   final bool mine;
@@ -399,6 +561,10 @@ class _Bubble extends StatelessWidget {
 
   /// Group chats put the sender's avatar (or a spacer) beside their messages.
   final Widget? leading;
+
+  /// Set for a message that failed to send; tapping it tries again.
+  final VoidCallback? onRetry;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -444,16 +610,55 @@ class _Bubble extends StatelessWidget {
               child: Text(message.body, style: theme.textTheme.bodyLarge?.copyWith(color: foreground)),
             ),
             const SizedBox(height: 2),
-            Text(
-              formatTime(message.createdAt),
-              style: theme.textTheme.labelSmall?.copyWith(color: foreground.withValues(alpha: 0.75)),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (message.status == MessageStatus.sending) ...[
+                  Icon(Icons.schedule, size: 12, color: foreground.withValues(alpha: 0.85)),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  formatTime(message.createdAt),
+                  style: theme.textTheme.labelSmall?.copyWith(color: foreground.withValues(alpha: 0.85)),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
 
-    if (mine) return Align(alignment: Alignment.centerRight, child: bubble);
+    final who = mine ? 'You' : (senderName ?? 'Them');
+    final status = switch (message.status) {
+      MessageStatus.sending => ', sending',
+      MessageStatus.failed => ', not sent, double tap to try again',
+      MessageStatus.sent => '',
+    };
+
+    final tappable = Semantics(
+      label: '$who at ${formatTime(message.createdAt)}: ${message.body}$status',
+      excludeSemantics: true,
+      onTap: onRetry,
+      onLongPress: onLongPress,
+      child: GestureDetector(onTap: onRetry, onLongPress: onLongPress, child: bubble),
+    );
+
+    final failedNotice = message.status == MessageStatus.failed
+        ? Padding(
+            padding: const EdgeInsets.only(top: 4, right: 4),
+            child: Text(
+              'Not sent · Tap to retry',
+              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.error, fontWeight: FontWeight.w700),
+            ),
+          )
+        : null;
+
+    if (mine) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [tappable, ?failedNotice]),
+      );
+    }
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -462,7 +667,7 @@ class _Bubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 8)],
-          bubble,
+          tappable,
         ],
       ),
     );
@@ -504,7 +709,6 @@ class _Composer extends StatelessWidget {
   const _Composer({
     required this.controller,
     required this.focusNode,
-    required this.sending,
     required this.onSend,
     required this.hint,
   });
@@ -513,7 +717,6 @@ class _Composer extends StatelessWidget {
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool sending;
   final VoidCallback onSend;
 
   @override
@@ -530,10 +733,14 @@ class _Composer extends StatelessWidget {
               minLines: 1,
               maxLines: 5,
               maxLength: 2000,
+              // Only show the counter once the user is close to the limit.
+              buildCounter: (context, {required currentLength, required isFocused, required maxLength}) =>
+                  currentLength < 1800 || maxLength == null
+                      ? null
+                      : Text('$currentLength/$maxLength', style: Theme.of(context).textTheme.labelSmall),
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 hintText: hint,
-                counterText: '',
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 border: _pillBorder(Theme.of(context).colorScheme.outline),
                 enabledBorder: _pillBorder(Theme.of(context).colorScheme.outline),
@@ -545,12 +752,12 @@ class _Composer extends StatelessWidget {
           ValueListenableBuilder(
             valueListenable: controller,
             builder: (context, value, _) {
-              final canSend = !sending && value.text.trim().isNotEmpty;
+              final canSend = value.text.trim().isNotEmpty;
 
               return IconButton.filled(
                 tooltip: 'Send',
                 onPressed: canSend ? onSend : null,
-                icon: sending ? const ButtonSpinner() : const Icon(Icons.send_rounded),
+                icon: const Icon(Icons.send_rounded),
               );
             },
           ),
@@ -570,7 +777,7 @@ class _JumpToLatest extends StatelessWidget {
   Widget build(BuildContext context) {
     final button = FloatingActionButton.small(
       heroTag: null,
-      tooltip: 'Jump to latest',
+      tooltip: unseen == 0 ? 'Jump to latest' : '$unseen new messages. Jump to latest',
       onPressed: onPressed,
       backgroundColor: Colors.white,
       foregroundColor: AppColors.iris,

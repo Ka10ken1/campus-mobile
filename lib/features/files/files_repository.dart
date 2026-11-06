@@ -46,6 +46,14 @@ class FilesRepository {
     final uploadUrl = slot.data!['uploadUrl'] as String;
     final signedContentType = slot.data!['contentType'] as String;
 
+    // The bytes are PUT to whatever URL the API returned, so refuse anything that isn't HTTPS.
+    // Plain HTTP is only tolerated outside release builds, for local storage emulators.
+    final scheme = Uri.tryParse(uploadUrl)?.scheme;
+
+    if (scheme != 'https' && !(scheme == 'http' && !kReleaseMode)) {
+      throw ApiException(message: 'Could not upload the image (invalid upload address).');
+    }
+
     try {
       await _uploader.put<void>(
         uploadUrl,
@@ -58,7 +66,7 @@ class FilesRepository {
     } on DioException catch (e) {
       final status = e.response?.statusCode;
 
-      debugPrint('Storage upload failed: status=$status body=${e.response?.data}');
+      if (kDebugMode) debugPrint('Storage upload failed: status=$status body=${e.response?.data}');
 
       throw ApiException(
         message: status == null

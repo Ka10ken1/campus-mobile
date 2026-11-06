@@ -14,6 +14,9 @@ class ChatUser {
       );
 }
 
+/// Where a message is in being sent. Only messages I wrote on this device are ever not [sent].
+enum MessageStatus { sent, sending, failed }
+
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -21,6 +24,7 @@ class ChatMessage {
     required this.senderId,
     required this.body,
     required this.createdAt,
+    this.status = MessageStatus.sent,
   });
 
   final String id;
@@ -28,6 +32,16 @@ class ChatMessage {
   final String senderId;
   final String body;
   final DateTime createdAt;
+  final MessageStatus status;
+
+  ChatMessage copyWith({MessageStatus? status}) => ChatMessage(
+        id: id,
+        conversationId: conversationId,
+        senderId: senderId,
+        body: body,
+        createdAt: createdAt,
+        status: status ?? this.status,
+      );
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
         id: json['id'] as String,

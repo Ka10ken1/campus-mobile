@@ -16,7 +16,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(sessionProvider).value;
 
-    if (user == null) return const SizedBox.shrink();
+    if (user == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -189,7 +189,12 @@ class _StatCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Expanded(
-      child: Material(
+      child: Semantics(
+        button: true,
+        label: '${value ?? 'Unknown number of'} $label',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Material(
         color: Colors.white,
         elevation: 4,
         shadowColor: Colors.black.withValues(alpha: 0.12),
@@ -221,6 +226,7 @@ class _StatCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

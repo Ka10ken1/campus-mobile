@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,8 @@ import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
 import 'models.dart';
 import 'onboarding_providers.dart';
+
+final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 class AddEmailForm extends ConsumerStatefulWidget {
   const AddEmailForm({super.key});
@@ -16,6 +20,7 @@ class AddEmailForm extends ConsumerStatefulWidget {
 
 class _AddEmailFormState extends ConsumerState<AddEmailForm> with AsyncActionState<AddEmailForm> {
   final _email = TextEditingController();
+  String? _formatError;
 
   @override
   void dispose() {
@@ -26,7 +31,15 @@ class _AddEmailFormState extends ConsumerState<AddEmailForm> with AsyncActionSta
   Future<void> _submit() async {
     final email = _email.text.trim();
 
-    if (email.isEmpty) return;
+    if (email.isEmpty) {
+      setState(() => _formatError = 'Enter your university email.');
+      return;
+    }
+
+    if (!_emailPattern.hasMatch(email)) {
+      setState(() => _formatError = 'That doesn\'t look like an email address.');
+      return;
+    }
 
     await runAction(() async {
       await ref.read(onboardingRepositoryProvider).addUniversityEmail(email);
@@ -44,13 +57,20 @@ class _AddEmailFormState extends ConsumerState<AddEmailForm> with AsyncActionSta
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.send,
+          autofillHints: const [AutofillHints.email],
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: InputDecoration(
             labelText: 'University email',
             hintText: 'name@university.edu',
             prefixIcon: const Icon(Icons.alternate_email),
-            errorText: error,
+            errorText: _formatError ?? error,
+            errorMaxLines: 2,
           ),
-          onSubmitted: (_) => _submit(),
+          onChanged: (_) {
+            if (_formatError != null) setState(() => _formatError = null);
+          },
+          onSubmitted: (_) => busy ? null : _submit(),
         ),
         const SizedBox(height: 12),
         FilledButton(
@@ -73,11 +93,15 @@ class VerifyCodeForm extends ConsumerStatefulWidget {
 
 class _VerifyCodeFormState extends ConsumerState<VerifyCodeForm> with AsyncActionState<VerifyCodeForm> {
   static const _codeLength = 6;
+  static const _resendCooldown = 30;
 
   final _code = TextEditingController();
+  Timer? _cooldownTimer;
+  var _cooldown = 0;
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _code.dispose();
     super.dispose();
   }
@@ -96,13 +120,29 @@ class _VerifyCodeFormState extends ConsumerState<VerifyCodeForm> with AsyncActio
     });
   }
 
+  void _startCooldown() {
+    _cooldownTimer?.cancel();
+    setState(() => _cooldown = _resendCooldown);
+
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+
+      setState(() => _cooldown--);
+
+      if (_cooldown <= 0) timer.cancel();
+    });
+  }
+
   Future<void> _resend() async {
+    if (_cooldown > 0) return;
+
     await runAction(() async {
       await ref.read(onboardingRepositoryProvider).addUniversityEmail(widget.email.email);
       _code.clear();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('We sent you a new code.')));
+        _startCooldown();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('We sent a new code to ${widget.email.email}.')));
       }
     });
   }
@@ -117,6 +157,10 @@ class _VerifyCodeFormState extends ConsumerState<VerifyCodeForm> with AsyncActio
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.oneTimeCode],
+          // Verify as soon as the last digit is in, so there's no button to hunt for.
+          onChanged: (value) {
+            if (value.length == _codeLength && !busy) _submit();
+          },
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(_codeLength),
@@ -137,8 +181,8 @@ class _VerifyCodeFormState extends ConsumerState<VerifyCodeForm> with AsyncActio
           child: busy ? const ButtonSpinner() : const Text('Verify'),
         ),
         TextButton(
-          onPressed: busy ? null : _resend,
-          child: const Text('Resend code'),
+          onPressed: busy || _cooldown > 0 ? null : _resend,
+          child: Text(_cooldown > 0 ? 'Resend code in ${_cooldown}s' : 'Resend code'),
         ),
       ],
     );
