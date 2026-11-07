@@ -6,6 +6,10 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Campus adds the study sessions you choose to your calendar. It never reads your existing events.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Campus does not read your contacts. This is only needed by the calendar screen that opens when you add a session.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Campus</string>
 	<key>CFBundleExecutable</key>

@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
 import '../auth/session_controller.dart';
+import '../calendar/sessions_banner.dart';
 import '../groups/groups_providers.dart';
 import '../groups/models.dart';
 import 'chat_providers.dart';
@@ -324,6 +325,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         scrolledUnderElevation: 0,
         shape: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
         actions: [
+          if (conversation != null && !removed)
+            IconButton(
+              tooltip: 'Study sessions',
+              icon: const Icon(Icons.event_outlined),
+              onPressed: () => context.push('/chats/${widget.conversationId}/sessions'),
+            ),
           if (isGroup)
             IconButton(
               tooltip: 'Group info',
@@ -384,6 +391,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         child: Column(
           children: [
             const ConnectionBanner(),
+            if (!removed) SessionsBanner(conversationId: widget.conversationId),
             if (_error != null && _messages.isNotEmpty)
               Material(
                 color: Theme.of(context).colorScheme.errorContainer,

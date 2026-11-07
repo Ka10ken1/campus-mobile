@@ -1,0 +1,138 @@
+import 'package:campus_mobile/features/calendar/date_format.dart';
+import 'package:campus_mobile/features/calendar/models.dart';
+import 'package:campus_mobile/features/calendar/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Map<String, dynamic> _sessionJson({String? myStatus, bool canceled = false, String? location, String? onlineUrl}) => {
+  'id': 's1',
+  'conversationId': 'c1',
+  'createdById': 'u1',
+  'title': 'Exam prep',
+  'location': location,
+  'onlineUrl': onlineUrl,
+  'startsAt': '2026-11-10T14:00:00+00:00',
+  'endsAt': '2026-11-10T16:00:00+00:00',
+  'isCanceled': canceled,
+  'myStatus': myStatus,
+  'participants': [
+    {'userId': 'u1', 'displayName': 'Ana', 'avatarUrl': null, 'status': 'Going'},
+    {'userId': 'u2', 'displayName': 'Nika', 'avatarUrl': null, 'status': 'Maybe'},
+    {'userId': 'u3', 'displayName': 'Mari', 'avatarUrl': null, 'status': 'Declined'},
+  ],
+};
+
+void main() {
+  test('CalendarEvent parses a personal event and one linked to a study session', () {
+    final personal = CalendarEvent.fromJson({
+      'id': 'e1',
+      'title': 'Calculus lecture',
+      'startsAt': '2026-11-10T08:00:00+00:00',
+      'endsAt': '2026-11-10T09:30:00+00:00',
+      'isAllDay': false,
+    });
+    final linked = CalendarEvent.fromJson({
+      'id': 'e2',
+      'title': 'Exam prep',
+      'startsAt': '2026-11-10T14:00:00+00:00',
+      'endsAt': '2026-11-10T16:00:00+00:00',
+      'isAllDay': false,
+      'studySessionId': 's1',
+    });
+
+    expect(personal.isStudySession, isFalse);
+    expect(personal.location, isNull);
+    expect(linked.isStudySession, isTrue);
+    expect(linked.startsAt.isUtc, isFalse);
+  });
+
+  test('StudySession parses responses and tells an online session from an in-person one', () {
+    final inPerson = StudySession.fromJson(_sessionJson(myStatus: 'Going', location: 'Library'));
+    final online = StudySession.fromJson(_sessionJson(onlineUrl: 'https://meet.example.com/x'));
+
+    expect(inPerson.myStatus, RsvpStatus.going);
+    expect(inPerson.goingCount, 1);
+    expect(inPerson.withStatus(RsvpStatus.maybe).single.displayName, 'Nika');
+    expect(inPerson.isOnline, isFalse);
+    expect(inPerson.place, 'Library');
+    expect(online.myStatus, isNull);
+    expect(online.isOnline, isTrue);
+    expect(online.place, 'https://meet.example.com/x');
+  });
+
+  test('RsvpStatus maps to the API values', () {
+    expect(RsvpStatus.parse('Declined'), RsvpStatus.declined);
+    expect(RsvpStatus.declined.apiValue, 'Declined');
+    expect(RsvpStatus.declined.label, "Can't go");
+  });
+
+  test('startOfWeek returns the Monday at midnight', () {
+    // Wednesday 11 November 2026.
+    expect(startOfWeek(DateTime(2026, 11, 11, 15, 30)), DateTime(2026, 11, 9));
+    expect(startOfWeek(DateTime(2026, 11, 9)), DateTime(2026, 11, 9));
+    // Sunday belongs to the week that started the Monday before.
+    expect(startOfWeek(DateTime(2026, 11, 15)), DateTime(2026, 11, 9));
+  });
+
+  test('addDays crosses month ends', () {
+    expect(addDays(DateTime(2026, 11, 28), 5), DateTime(2026, 12, 3));
+    expect(addDays(DateTime(2026, 11, 3), -5), DateTime(2026, 10, 29));
+  });
+
+  test('formatShortDate says Today and Tomorrow', () {
+    final now = DateTime(2026, 11, 10, 12);
+
+    expect(formatShortDate(DateTime(2026, 11, 10, 18), now: now), 'Today');
+    expect(formatShortDate(DateTime(2026, 11, 11, 9), now: now), 'Tomorrow');
+    expect(formatShortDate(DateTime(2026, 11, 13, 9), now: now), 'Fri 13 Nov');
+  });
+
+  test('formatStartsIn counts down and stops once started', () {
+    final now = DateTime(2026, 11, 10, 12);
+
+    expect(formatStartsIn(DateTime(2026, 11, 10, 12, 25), now), 'in 25 min');
+    expect(formatStartsIn(DateTime(2026, 11, 10, 15), now), 'in 3 h');
+    expect(formatStartsIn(DateTime(2026, 11, 12, 12), now), 'in 2 days');
+    expect(formatStartsIn(DateTime(2026, 11, 10, 11), now), isNull);
+  });
+
+  testWidgets('SessionCard shows the title, the people going and my answer', (tester) async {
+    var tapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionCard(
+            session: StudySession.fromJson(_sessionJson(myStatus: 'Going', location: 'Library')),
+            onTap: () => tapped = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Exam prep'), findsOneWidget);
+    expect(find.text('Library'), findsOneWidget);
+    expect(find.text('1 going'), findsOneWidget);
+    expect(find.text('Going'), findsOneWidget);
+
+    await tester.tap(find.text('Exam prep'));
+
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('RsvpSelector reports the tapped answer', (tester) async {
+    RsvpStatus? chosen;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RsvpSelector(current: RsvpStatus.going, onChanged: (status) => chosen = status),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text("Can't go"));
+
+    expect(chosen, RsvpStatus.declined);
+  });
+}

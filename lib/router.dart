@@ -5,6 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/session_controller.dart';
 import 'features/auth/splash_screen.dart';
+import 'features/calendar/conversation_sessions_screen.dart';
+import 'features/calendar/plan_screen.dart';
+import 'features/calendar/session_detail_screen.dart';
+import 'features/calendar/session_form_screen.dart';
 import 'features/chat/blocked_users_screen.dart';
 import 'features/chat/chat_screen.dart';
 import 'features/chat/chats_screen.dart';
@@ -24,7 +28,7 @@ import 'features/profile/settings_screen.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 // Where a signed-in, enrolled user may be; anything else sends them to /discover.
-const _homeLocations = ['/discover', '/chats', '/profile'];
+const _homeLocations = ['/discover', '/chats', '/plan', '/profile'];
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -92,6 +96,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (_, state) => ChatScreen(conversationId: state.pathParameters['id']!),
                     routes: [
                       GoRoute(
+                        path: 'sessions',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, state) => ConversationSessionsScreen(conversationId: state.pathParameters['id']!),
+                        routes: [
+                          GoRoute(
+                            path: 'new',
+                            parentNavigatorKey: _rootNavigatorKey,
+                            builder: (_, state) => SessionFormScreen(conversationId: state.pathParameters['id']!),
+                          ),
+                        ],
+                      ),
+                      GoRoute(
                         path: 'group',
                         parentNavigatorKey: _rootNavigatorKey,
                         builder: (_, state) => GroupInfoScreen(groupId: state.pathParameters['id']!),
@@ -102,6 +118,28 @@ final routerProvider = Provider<GoRouter>((ref) {
                             builder: (_, state) => AddMembersScreen(groupId: state.pathParameters['id']!),
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/plan',
+                builder: (_, _) => const PlanScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'session/:id',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, state) => SessionDetailScreen(sessionId: state.pathParameters['id']!),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, state) => SessionFormScreen(sessionId: state.pathParameters['id']!),
                       ),
                     ],
                   ),
