@@ -47,6 +47,13 @@ class CalendarRepository {
     return response.data!.map((e) => StudySession.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  /// Upcoming sessions I've been invited to and haven't answered yet.
+  Future<List<StudySession>> getInvitations() async {
+    final response = await _client.dio.get<List<dynamic>>('/study-sessions/invitations');
+
+    return response.data!.map((e) => StudySession.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
   Future<StudySession> getSession(String id) async {
     final response = await _client.dio.get<Map<String, dynamic>>('/study-sessions/$id');
 
@@ -60,10 +67,15 @@ class CalendarRepository {
     String? onlineUrl,
     required DateTime startsAt,
     required DateTime endsAt,
+    List<String> inviteeIds = const [],
   }) async {
     final response = await _client.dio.post<Map<String, dynamic>>(
       '/study-sessions',
-      data: {'conversationId': conversationId, ..._sessionBody(title, location, onlineUrl, startsAt, endsAt)},
+      data: {
+        'conversationId': conversationId,
+        ..._sessionBody(title, location, onlineUrl, startsAt, endsAt),
+        'inviteeIds': inviteeIds,
+      },
     );
 
     return StudySession.fromJson(response.data!);

@@ -7,6 +7,7 @@ import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
 import '../chat/time_format.dart';
+import '../groups/connection_picker.dart';
 import 'calendar_providers.dart';
 import 'date_format.dart';
 import 'models.dart';
@@ -80,6 +81,7 @@ class _SessionFormState extends ConsumerState<_SessionForm> with AsyncActionStat
   late DateTime _start;
   late Duration _duration;
   late bool _online;
+  final _invitees = <String>{};
 
   bool get _editing => widget.session != null;
 
@@ -132,6 +134,24 @@ class _SessionFormState extends ConsumerState<_SessionForm> with AsyncActionStat
     }
   }
 
+  Future<void> _pickInvitees() async {
+    final picked = await showModalBottomSheet<Set<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => _InviteSheet(initial: _invitees),
+    );
+
+    if (picked != null) {
+      setState(() {
+        _invitees
+          ..clear()
+          ..addAll(picked);
+      });
+    }
+  }
+
   Future<void> _submit() async {
     final title = _title.text.trim();
     var place = _place.text.trim();
@@ -154,6 +174,7 @@ class _SessionFormState extends ConsumerState<_SessionForm> with AsyncActionStat
               onlineUrl: _online ? place : null,
               startsAt: _start,
               endsAt: _end,
+              inviteeIds: _invitees.toList(),
             )
           : await repository.updateSession(
               session.id,
@@ -313,6 +334,26 @@ class _SessionFormState extends ConsumerState<_SessionForm> with AsyncActionStat
                         prefixIcon: Icon(_online ? Icons.link_rounded : Icons.place_outlined),
                       ),
                     ),
+                    if (!_editing) ...[
+                      const SizedBox(height: 24),
+                      const SectionLabel('Invite'),
+                      const SizedBox(height: 10),
+                      PickTile(
+                        icon: Icons.group_add_outlined,
+                        label: 'People (optional)',
+                        value: _invitees.isEmpty
+                            ? 'Nobody yet'
+                            : _invitees.length == 1
+                            ? '1 person'
+                            : '${_invitees.length} people',
+                        onTap: busy ? null : _pickInvitees,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Invited connections get a notification, even if they are not in this chat. Everyone in the chat can still see the session.',
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ],
                     if (error != null) ...[const SizedBox(height: 16), ErrorBanner(message: error!)],
                   ],
                 ),
@@ -320,6 +361,67 @@ class _SessionFormState extends ConsumerState<_SessionForm> with AsyncActionStat
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Pick who to invite from my connections.
+class _InviteSheet extends StatefulWidget {
+  const _InviteSheet({required this.initial});
+
+  final Set<String> initial;
+
+  @override
+  State<_InviteSheet> createState() => _InviteSheetState();
+}
+
+class _InviteSheetState extends State<_InviteSheet> {
+  // The API allows at most this many invitations per session.
+  static const _max = 20;
+
+  late final Set<String> _selected = {...widget.initial};
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Row(
+              children: [
+                Expanded(child: Text('Invite people', style: theme.textTheme.titleLarge)),
+                Text(
+                  '${_selected.length} / $_max',
+                  style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              child: ConnectionPicker(
+                selected: _selected,
+                maxSelected: _max,
+                onToggle: (id) => setState(() {
+                  if (!_selected.remove(id)) _selected.add(id);
+                }),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(onPressed: () => Navigator.pop(context, _selected), child: const Text('Done')),
+            ),
+          ),
+        ],
       ),
     );
   }

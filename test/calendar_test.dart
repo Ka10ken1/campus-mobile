@@ -1,7 +1,10 @@
+import 'package:campus_mobile/features/calendar/calendar_providers.dart';
 import 'package:campus_mobile/features/calendar/date_format.dart';
+import 'package:campus_mobile/features/calendar/invitations_section.dart';
 import 'package:campus_mobile/features/calendar/models.dart';
 import 'package:campus_mobile/features/calendar/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _sessionJson({String? myStatus, bool canceled = false, String? location, String? onlineUrl}) => {
@@ -134,5 +137,69 @@ void main() {
     await tester.tap(find.text("Can't go"));
 
     expect(chosen, RsvpStatus.declined);
+  });
+
+  test('RsvpStatus parses Invited, which people can not answer with', () {
+    expect(RsvpStatus.parse('Invited'), RsvpStatus.invited);
+    expect(RsvpStatus.answers, [RsvpStatus.going, RsvpStatus.maybe, RsvpStatus.declined]);
+  });
+
+  testWidgets('RsvpSelector only offers the three answers', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: RsvpSelector(current: null, onChanged: (_) {})),
+      ),
+    );
+
+    expect(find.text('Going'), findsOneWidget);
+    expect(find.text('Maybe'), findsOneWidget);
+    expect(find.text("Can't go"), findsOneWidget);
+    expect(find.text('Invited'), findsNothing);
+  });
+
+  testWidgets('SessionCard asks an invited person to respond', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionCard(
+            session: StudySession.fromJson(_sessionJson(myStatus: 'Invited', location: 'Library')),
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Respond'), findsOneWidget);
+    expect(find.text('Invited'), findsNothing);
+  });
+
+  testWidgets('InvitationsSection lists invitations with who sent them, and hides when there are none', (tester) async {
+    final invited = StudySession.fromJson(_sessionJson(myStatus: 'Invited', location: 'Library'));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionInvitationsProvider.overrideWith((ref) async => [invited]),
+        ],
+        child: const MaterialApp(home: Scaffold(body: InvitationsSection())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 invitation'), findsOneWidget);
+    expect(find.text('Exam prep'), findsOneWidget);
+    expect(find.textContaining('from Ana'), findsOneWidget);
+    expect(find.text('Going'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [sessionInvitationsProvider.overrideWith((ref) async => const <StudySession>[])],
+        child: const MaterialApp(home: Scaffold(body: InvitationsSection())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('invitation'), findsNothing);
   });
 }

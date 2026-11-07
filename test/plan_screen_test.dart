@@ -52,7 +52,10 @@ void main() {
   testWidgets('Plan offers to add an event when the day is empty', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [calendarEventsProvider.overrideWith((ref, weekStart) async => const <CalendarEvent>[])],
+        overrides: [
+          calendarEventsProvider.overrideWith((ref, weekStart) async => const <CalendarEvent>[]),
+          sessionInvitationsProvider.overrideWith((ref) async => const <StudySession>[]),
+        ],
         child: const MaterialApp(home: PlanScreen()),
       ),
     );
@@ -110,6 +113,7 @@ void main() {
       ProviderScope(
         overrides: [
           calendarEventsProvider.overrideWith((ref, weekStart) async => events),
+          sessionInvitationsProvider.overrideWith((ref) async => const <StudySession>[]),
           calendarMonthProvider.overrideWith((ref, monthStart) async => events),
         ],
         child: const MaterialApp(home: PlanScreen()),

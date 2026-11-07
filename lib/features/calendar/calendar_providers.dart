@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../chat/chat_providers.dart';
 import 'calendar_repository.dart';
 import 'date_format.dart';
 import 'models.dart';
@@ -25,6 +26,15 @@ final conversationSessionsProvider = FutureProvider.autoDispose.family<List<Stud
   (ref, conversationId) => ref.watch(calendarRepositoryProvider).getConversationSessions(conversationId),
 );
 
+/// Sessions I've been invited to and not answered, kept current by the chat hub.
+final sessionInvitationsProvider = FutureProvider.autoDispose<List<StudySession>>((ref) {
+  final realtime = ref.watch(chatRealtimeProvider);
+
+  invalidateWhen(ref, [realtime.studySessionInvited, realtime.resynced]);
+
+  return ref.watch(calendarRepositoryProvider).getInvitations();
+});
+
 final studySessionProvider = FutureProvider.autoDispose.family<StudySession, String>(
   (ref, id) => ref.watch(calendarRepositoryProvider).getSession(id),
 );
@@ -34,5 +44,6 @@ void refreshCalendar(WidgetRef ref) {
   ref.invalidate(calendarEventsProvider);
   ref.invalidate(calendarMonthProvider);
   ref.invalidate(conversationSessionsProvider);
+  ref.invalidate(sessionInvitationsProvider);
   ref.invalidate(studySessionProvider);
 }

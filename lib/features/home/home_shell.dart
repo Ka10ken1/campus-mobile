@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../calendar/calendar_providers.dart';
 import '../chat/chat_providers.dart';
 import '../chat/chat_realtime.dart';
 import '../chat/models.dart';
@@ -26,6 +27,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   late final StreamSubscription<Conversation> _addedToGroup;
   late final StreamSubscription<ConnectionEvent> _requestReceived;
   late final StreamSubscription<ConnectionEvent> _requestAccepted;
+  late final StreamSubscription<String> _sessionInvited;
 
   @override
   void initState() {
@@ -34,6 +36,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     _addedToGroup = ref.read(addedToGroupProvider).stream.listen(_onAddedToGroup);
     _requestReceived = _realtime.connectionRequestReceived.listen(_onRequestReceived);
     _requestAccepted = _realtime.connectionRequestAccepted.listen(_onRequestAccepted);
+    _sessionInvited = _realtime.studySessionInvited.listen(_onSessionInvited);
   }
 
   /// Looks up who an event is about. The lists refresh on the same event, so wait for them.
@@ -85,6 +88,32 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         route: '/discover/${event.userId}',
       );
 
+  Future<void> _onSessionInvited(String sessionId) async {
+    ref.invalidate(sessionInvitationsProvider);
+
+    String message = 'You were invited to a study session';
+
+    try {
+      final session = await ref.read(calendarRepositoryProvider).getSession(sessionId);
+      final host = session.participants.where((x) => x.userId == session.createdById).firstOrNull?.displayName;
+
+      message = '${host ?? 'Someone'} invited you to ${session.title}';
+    } catch (_) {
+      // Fall back to the generic message if the session can't be loaded right now.
+    }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: SnackBarAction(label: 'View', onPressed: () => context.push('/plan/session/$sessionId')),
+        ),
+      );
+  }
+
   void _onAddedToGroup(Conversation group) {
     if (!mounted) return;
 
@@ -103,6 +132,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     _addedToGroup.cancel();
     _requestReceived.cancel();
     _requestAccepted.cancel();
+    _sessionInvited.cancel();
     _realtime.disconnect();
     super.dispose();
   }
