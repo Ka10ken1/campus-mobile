@@ -19,6 +19,7 @@ class ChatRealtime {
   final _requestReceived = StreamController<ConnectionEvent>.broadcast();
   final _requestAccepted = StreamController<ConnectionEvent>.broadcast();
   final _groupChanged = StreamController<String>.broadcast();
+  final _sessionInvited = StreamController<String>.broadcast();
   final _resynced = StreamController<void>.broadcast();
 
   /// True while the live connection is down (reconnecting or retrying), so screens can say so.
@@ -43,6 +44,9 @@ class ChatRealtime {
   /// A group I'm in (or was just removed from) was created, changed or deleted; carries its conversation id.
   Stream<String> get groupChanged => _groupChanged.stream;
 
+  /// Someone invited me to a study session; carries the session id.
+  Stream<String> get studySessionInvited => _sessionInvited.stream;
+
   /// Fires after the connection comes back, since events may have been missed while it was down.
   Stream<void> get resynced => _resynced.stream;
 
@@ -64,6 +68,9 @@ class ChatRealtime {
     }));
     connection.on('GroupChanged', _safely((args) {
       _groupChanged.add(args!.first as String);
+    }));
+    connection.on('StudySessionInvited', _safely((args) {
+      _sessionInvited.add((args!.first as Map<String, dynamic>)['sessionId'] as String);
     }));
     connection.on('ConnectionRequestReceived', _safely((args) {
       _requestReceived.add(ConnectionEvent.fromJson(args!.first as Map<String, dynamic>));

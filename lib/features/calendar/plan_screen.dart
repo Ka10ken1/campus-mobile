@@ -14,6 +14,7 @@ import '../chat/time_format.dart';
 import 'calendar_providers.dart';
 import 'date_format.dart';
 import 'event_form_sheet.dart';
+import 'invitations_section.dart';
 import 'models.dart';
 
 // The week strip and the month grid are endless PageViews; this page is the current week or month.
@@ -220,107 +221,123 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         bottom: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: _pickDate,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            // Capped so the agenda below always keeps room; on small screens with large text this part scrolls.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                      child: Row(
                         children: [
-                          Text('Plan', style: theme.textTheme.headlineMedium),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  '${monthName(_selected)} ${_selected.year}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    fontWeight: FontWeight.w600,
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: _pickDate,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Plan', style: theme.textTheme.headlineMedium),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          '${monthName(_selected)} ${_selected.year}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyLarge?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurfaceVariant),
+                                    ],
                                   ),
-                                ),
+                                ],
                               ),
-                              Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurfaceVariant),
-                            ],
+                            ),
+                          ),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child: isSameDay(_selected, today)
+                                ? const SizedBox.shrink()
+                                : ActionChip(
+                                    key: const ValueKey('today'),
+                                    avatar: const Icon(Icons.today_rounded, size: 18),
+                                    label: const Text('Today'),
+                                    onPressed: () => _goTo(today),
+                                  ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    child: isSameDay(_selected, today)
-                        ? const SizedBox.shrink()
-                        : ActionChip(
-                            key: const ValueKey('today'),
-                            avatar: const Icon(Icons.today_rounded, size: 18),
-                            label: const Text('Today'),
-                            onPressed: () => _goTo(today),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: SegmentedButton<_PlanView>(
+                        showSelectedIcon: false,
+                        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                        segments: const [
+                          ButtonSegment(
+                            value: _PlanView.day,
+                            icon: Icon(Icons.view_day_outlined, size: 18),
+                            label: Text('Day'),
                           ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: SegmentedButton<_PlanView>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: const [
-                  ButtonSegment(
-                    value: _PlanView.day,
-                    icon: Icon(Icons.view_day_outlined, size: 18),
-                    label: Text('Day'),
-                  ),
-                  ButtonSegment(
-                    value: _PlanView.week,
-                    icon: Icon(Icons.view_week_outlined, size: 18),
-                    label: Text('Week'),
-                  ),
-                  ButtonSegment(
-                    value: _PlanView.month,
-                    icon: Icon(Icons.calendar_view_month_outlined, size: 18),
-                    label: Text('Month'),
-                  ),
-                ],
-                selected: {_view},
-                onSelectionChanged: (value) => _setView(value.first),
-              ),
-            ),
-            if (_view == _PlanView.month) ...[
-              const _WeekdayLabels(),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                height: monthRows(_selected) * _monthRowHeight,
-                child: PageView.builder(
-                  controller: _monthPages,
-                  onPageChanged: _onMonthPageChanged,
-                  itemBuilder: (context, page) => _MonthPage(
-                    month: _monthForPage(page),
-                    selected: _selected,
-                    today: today,
-                    onSelect: _selectInMonth,
-                  ),
+                          ButtonSegment(
+                            value: _PlanView.week,
+                            icon: Icon(Icons.view_week_outlined, size: 18),
+                            label: Text('Week'),
+                          ),
+                          ButtonSegment(
+                            value: _PlanView.month,
+                            icon: Icon(Icons.calendar_view_month_outlined, size: 18),
+                            label: Text('Month'),
+                          ),
+                        ],
+                        selected: {_view},
+                        onSelectionChanged: (value) => _setView(value.first),
+                      ),
+                    ),
+                    const InvitationsSection(),
+                    if (_view == _PlanView.month) ...[
+                      const _WeekdayLabels(),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOut,
+                        height: monthRows(_selected) * _monthRowHeight,
+                        child: PageView.builder(
+                          controller: _monthPages,
+                          onPageChanged: _onMonthPageChanged,
+                          itemBuilder: (context, page) => _MonthPage(
+                            month: _monthForPage(page),
+                            selected: _selected,
+                            today: today,
+                            onSelect: _selectInMonth,
+                          ),
+                        ),
+                      ),
+                    ] else
+                      SizedBox(
+                        // Grows with the system text size, so the day cells never outgrow the strip.
+                        height: 52 + MediaQuery.textScalerOf(context).scale(40),
+                        child: PageView.builder(
+                          controller: _pages,
+                          onPageChanged: _onPageChanged,
+                          itemBuilder: (context, page) => _WeekStrip(
+                            weekStart: _weekForPage(page),
+                            selected: _selected,
+                            today: today,
+                            onSelect: _select,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                  ],
                 ),
               ),
-            ] else
-              SizedBox(
-                height: 92,
-                child: PageView.builder(
-                  controller: _pages,
-                  onPageChanged: _onPageChanged,
-                  itemBuilder: (context, page) =>
-                      _WeekStrip(weekStart: _weekForPage(page), selected: _selected, today: today, onSelect: _select),
-                ),
-              ),
-            const SizedBox(height: 4),
+            ),
             Expanded(
               child: _view == _PlanView.week
                   ? _WeekAgenda(
@@ -420,40 +437,44 @@ class _DayCell extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: isToday && !selected ? AppColors.iris : Colors.transparent, width: 2),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  weekdayShort(date).toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                    color: selected ? Colors.white70 : scheme.onSurfaceVariant,
+            child: FittedBox(
+              // Very large system text shrinks a little instead of overflowing the fixed-height strip.
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    weekdayShort(date).toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: selected ? Colors.white70 : scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${date.day}',
-                  style: GoogleFonts.bricolageGrotesque(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: selected ? Colors.white : AppColors.ink,
+                  const SizedBox(height: 4),
+                  Text(
+                    '${date.day}',
+                    style: GoogleFonts.bricolageGrotesque(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: selected ? Colors.white : AppColors.ink,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  height: 6,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (hasSession) _Dot(color: selected ? AppColors.sun : AppColors.iris),
-                      if (hasSession && hasPersonal) const SizedBox(width: 3),
-                      if (hasPersonal) _Dot(color: selected ? AppColors.mintContainer : AppColors.mint),
-                    ],
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 6,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hasSession) _Dot(color: selected ? AppColors.sun : AppColors.iris),
+                        if (hasSession && hasPersonal) const SizedBox(width: 3),
+                        if (hasPersonal) _Dot(color: selected ? AppColors.mintContainer : AppColors.mint),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -526,7 +547,9 @@ class _MonthPage extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Column(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
         children: [
           for (var row = 0; row < monthRows(month); row++)
             SizedBox(
@@ -852,33 +875,39 @@ class _WeekDay extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isToday ? AppColors.iris : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${weekdayName(day)} ${day.day}',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: isToday
-                              ? Colors.white
-                              : events.isEmpty
-                              ? scheme.onSurfaceVariant
-                              : AppColors.ink,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isToday ? AppColors.iris : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${weekdayName(day)} ${day.day}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: isToday
+                                ? Colors.white
+                                : events.isEmpty
+                                ? scheme.onSurfaceVariant
+                                : AppColors.ink,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 10),
-                    if (events.isEmpty)
-                      Text('Free', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))
-                    else
-                      Text(
-                        events.length == 1 ? '1 event' : '${events.length} events',
-                        style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+                    Expanded(
+                      child: Text(
+                        events.isEmpty ? 'Free' : (events.length == 1 ? '1 event' : '${events.length} events'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: events.isEmpty
+                            ? theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)
+                            : theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
                       ),
-                    const Spacer(),
+                    ),
                     Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
                   ],
                 ),
@@ -963,11 +992,15 @@ class _AgendaTile extends StatelessWidget {
                                 if (session) ...[
                                   const Icon(Icons.groups_2_rounded, size: 16, color: AppColors.irisDeep),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    'Study session',
-                                    style: theme.textTheme.labelMedium?.copyWith(
-                                      color: AppColors.irisDeep,
-                                      fontWeight: FontWeight.w800,
+                                  Flexible(
+                                    child: Text(
+                                      'Study session',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        color: AppColors.irisDeep,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                 ],

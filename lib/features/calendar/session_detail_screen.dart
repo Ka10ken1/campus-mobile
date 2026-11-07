@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:add_2_calendar/add_2_calendar.dart' as device;
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
 import '../../core/widgets/feedback.dart';
 import '../auth/session_controller.dart';
+import '../chat/chat_providers.dart';
 import 'calendar_providers.dart';
 import 'date_format.dart';
 import 'models.dart';
@@ -129,7 +131,8 @@ class _SessionDetailState extends ConsumerState<_SessionDetail> with AsyncAction
           endDate: session.endsAt,
         ),
       );
-    } catch (_) {
+    } catch (e) {
+      if (kDebugMode) debugPrint('Add to calendar failed: $e');
       added = false;
     }
 
@@ -149,6 +152,8 @@ class _SessionDetailState extends ConsumerState<_SessionDetail> with AsyncAction
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final myId = ref.watch(sessionProvider).value?.id;
+    // Invited people may not be in the chat, and can't open it.
+    final inChat = ref.watch(conversationsProvider).value?.any((x) => x.id == session.conversationId) ?? false;
     final now = DateTime.now();
     final canceled = session.isCanceled;
     final ended = !canceled && session.endsAt.isBefore(now);
@@ -328,12 +333,14 @@ class _SessionDetailState extends ConsumerState<_SessionDetail> with AsyncAction
                         'No responses yet.',
                         style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                       ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/chats/${session.conversationId}'),
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: const Text('Open chat'),
-                    ),
+                    if (inChat) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/chats/${session.conversationId}'),
+                        icon: const Icon(Icons.chat_bubble_outline),
+                        label: const Text('Open chat'),
+                      ),
+                    ],
                   ],
                 ),
               ),

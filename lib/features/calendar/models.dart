@@ -1,9 +1,13 @@
 enum RsvpStatus {
   going('Going', 'Going'),
   maybe('Maybe', 'Maybe'),
-  declined('Declined', "Can't go");
+  declined('Declined', "Can't go"),
+  invited('Invited', 'Invited');
 
   const RsvpStatus(this.apiValue, this.label);
+
+  /// What a person can answer; being invited is only ever set by someone else.
+  static const answers = [going, maybe, declined];
 
   final String apiValue;
   final String label;

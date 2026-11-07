@@ -124,12 +124,14 @@ class AvatarStack extends StatelessWidget {
   RsvpStatus.going => (AppColors.mintContainer, AppColors.onMintContainer),
   RsvpStatus.maybe => (const Color(0xFFFFEDB8), const Color(0xFF3D2E00)),
   RsvpStatus.declined => (const Color(0xFFFFE1E4), const Color(0xFF5A0E18)),
+  RsvpStatus.invited => (const Color(0xFFE7E4FF), const Color(0xFF1A1266)),
 };
 
 IconData rsvpIcon(RsvpStatus status) => switch (status) {
   RsvpStatus.going => Icons.check_circle_rounded,
   RsvpStatus.maybe => Icons.help_rounded,
   RsvpStatus.declined => Icons.cancel_rounded,
+  RsvpStatus.invited => Icons.mail_rounded,
 };
 
 /// The day a session happens on, as a highlighter-yellow tile.
@@ -256,7 +258,7 @@ class SessionCard extends StatelessWidget {
                   ),
                   if (canceled)
                     InfoChip(label: 'Canceled', background: scheme.outlineVariant, foreground: scheme.onSurfaceVariant)
-                  else if (session.myStatus != null)
+                  else if (session.myStatus != null && session.myStatus != RsvpStatus.invited)
                     RsvpChip(status: session.myStatus!)
                   else
                     const InfoChip(label: 'Respond', background: AppColors.ink, foreground: Colors.white),
@@ -309,8 +311,8 @@ class RsvpSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (final status in RsvpStatus.values) ...[
-          if (status != RsvpStatus.values.first) const SizedBox(width: 10),
+        for (final status in RsvpStatus.answers) ...[
+          if (status != RsvpStatus.answers.first) const SizedBox(width: 10),
           Expanded(
             child: _RsvpButton(
               status: status,

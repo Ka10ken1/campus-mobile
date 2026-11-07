@@ -76,27 +76,37 @@ class ConnectionsScreen extends ConsumerWidget {
                 labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 splashBorderRadius: BorderRadius.circular(14),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 tabs: [
                   Tab(
                     height: 42,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Connected'), count(connected)]),
-                  ),
-                  Tab(
-                    height: 42,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('Received'),
-                        if (pending > 0) ...[
-                          const SizedBox(width: 6),
-                          Badge(label: Text('$pending'), backgroundColor: scheme.primary),
-                        ],
-                      ],
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Connected'), count(connected)]),
                     ),
                   ),
                   Tab(
                     height: 42,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Sent'), count(sent)]),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Received'),
+                          if (pending > 0) ...[
+                            const SizedBox(width: 6),
+                            Badge(label: Text('$pending'), backgroundColor: scheme.primary),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    height: 42,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Sent'), count(sent)]),
+                    ),
                   ),
                 ],
               ),
