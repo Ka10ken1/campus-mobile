@@ -143,6 +143,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               tooltip: unreadChats > 0 ? 'Chats, $unreadChats unread' : 'Chats',
             ),
             const NavigationDestination(
+              icon: Icon(Icons.calendar_month_outlined),
+              selectedIcon: Icon(Icons.calendar_month),
+              label: 'Plan',
+            ),
+            const NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
               label: 'Profile',
