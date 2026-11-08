@@ -56,4 +56,10 @@ class ChatRepository {
   Future<void> block(String userId) => _client.dio.post<void>('/users/$userId/block');
 
   Future<void> unblock(String userId) => _client.dio.delete<void>('/users/$userId/block');
+
+  Future<void> report({String? userId, String? messageId, required String reason, String? details}) =>
+      _client.dio.post<void>(
+        '/reports',
+        data: {'userId': ?userId, 'messageId': ?messageId, 'reason': reason, 'details': ?details},
+      );
 }

@@ -18,6 +18,7 @@ import 'chat_providers.dart';
 import 'connection_banner.dart';
 import 'icebreaker.dart';
 import 'models.dart';
+import 'report_sheet.dart';
 import 'time_format.dart';
 
 final _conversationProvider = FutureProvider.autoDispose.family<Conversation, String>((ref, id) {
@@ -260,6 +261,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               title: const Text('Copy'),
               onTap: () => Navigator.pop(context, 'copy'),
             ),
+            if (message.senderId != ref.read(sessionProvider).value?.id)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Report'),
+                onTap: () => Navigator.pop(context, 'report'),
+              ),
             if (message.status == MessageStatus.failed) ...[
               ListTile(
                 leading: const Icon(Icons.refresh),
@@ -283,6 +290,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       case 'copy':
         await Clipboard.setData(ClipboardData(text: message.body));
         if (mounted) showInfoSnack(context, 'Message copied');
+      case 'report':
+        await showReportSheet(
+          context,
+          title: 'Report message',
+          submit: (reason, details) =>
+              ref.read(chatRepositoryProvider).report(messageId: message.id, reason: reason, details: details),
+        );
       case 'retry':
         unawaited(_send(message));
       case 'delete':
