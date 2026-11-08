@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
 import '../chat/chat_providers.dart';
+import '../chat/report_sheet.dart';
 import '../auth/session_controller.dart';
 import '../connections/connections_providers.dart';
 import '../connections/models.dart';
@@ -202,6 +203,12 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
       );
   }
 
+  Future<void> _report(StudentProfile student) => showReportSheet(
+    context,
+    title: 'Report ${student.displayName}',
+    submit: (reason, details) => ref.read(chatRepositoryProvider).report(userId: id, reason: reason, details: details),
+  );
+
   Future<void> _unblock(StudentProfile student) async {
     await _run(() async {
       await ref.read(chatRepositoryProvider).unblock(id);
@@ -271,6 +278,12 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                       destructive: true,
                       onTap: () => _removeConnection(student),
                     ),
+                  menuItem(
+                    icon: Icons.flag_outlined,
+                    label: 'Report',
+                    destructive: true,
+                    onTap: () => _report(student),
+                  ),
                   student.isBlocked
                       ? menuItem(icon: Icons.lock_open_outlined, label: 'Unblock', onTap: () => _unblock(student))
                       : menuItem(icon: Icons.block, label: 'Block', destructive: true, onTap: () => _block(student)),
