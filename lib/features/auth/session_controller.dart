@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../profile/profile_repository.dart';
 import '../profile/user_info.dart';
+import '../notifications/push_providers.dart';
 import 'auth_repository.dart';
 import 'google_sign_in_service.dart';
 
@@ -65,6 +66,7 @@ class SessionController extends AsyncNotifier<UserInfo?> {
   }
 
   Future<void> signOut() async {
+    await ref.read(pushServiceProvider).unregister();
     await ref.read(authRepositoryProvider).logout();
     await ref.read(googleSignInServiceProvider).signOut();
 
