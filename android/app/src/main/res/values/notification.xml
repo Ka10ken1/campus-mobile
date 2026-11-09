@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notification_accent">#5B4BFF</color>
+    <string name="channel_messages">Messages</string>
+    <string name="channel_messages_description">New chat messages</string>
+    <string name="channel_connections">Connection requests</string>
+    <string name="channel_connections_description">Connection requests and accepted requests</string>
+    <string name="channel_sessions">Study sessions</string>
+    <string name="channel_sessions_description">Invitations to study sessions</string>
+</resources>

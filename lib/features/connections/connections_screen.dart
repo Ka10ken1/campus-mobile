@@ -254,12 +254,32 @@ class _ReceivedTab extends ConsumerWidget {
 
     Future<void> decline(ConnectionRequest request) async {
       final messenger = ScaffoldMessenger.of(context);
+      final container = ProviderScope.containerOf(context);
 
       if (!await _run(context, ref, () => repository.decline(request.id))) return;
 
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Declined ${request.displayName}')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Declined ${request.displayName}'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () async {
+                try {
+                  await repository.restore(request.id);
+                } catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                }
+
+                container
+                  ..invalidate(incomingRequestsProvider)
+                  ..invalidate(sentRequestsProvider)
+                  ..invalidate(connectionsProvider);
+              },
+            ),
+          ),
+        );
     }
 
     return _AsyncList(

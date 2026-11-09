@@ -31,6 +31,8 @@ class ConnectionsRepository {
 
   Future<void> decline(String requestId) => _client.dio.post<void>('/connection-requests/$requestId/decline');
 
+  Future<void> restore(String requestId) => _client.dio.post<void>('/connection-requests/$requestId/restore');
+
   Future<void> cancel(String requestId) => _client.dio.delete<void>('/connection-requests/$requestId');
 
   Future<void> removeConnection(String userId) => _client.dio.delete<void>('/connections/$userId');
