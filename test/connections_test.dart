@@ -63,9 +63,10 @@ void main() {
   });
 
   test('ConnectionEvent parses the hub payload', () {
-    final event = ConnectionEvent.fromJson({'requestId': 'r1', 'userId': 'u1'});
+    final event = ConnectionEvent.fromJson({'requestId': 'r1', 'userId': 'u1', 'displayName': 'Nino'});
 
     expect(event.requestId, 'r1');
     expect(event.userId, 'u1');
+    expect(event.displayName, 'Nino');
   });
 }

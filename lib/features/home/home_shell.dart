@@ -8,7 +8,6 @@ import '../calendar/calendar_providers.dart';
 import '../chat/chat_providers.dart';
 import '../chat/chat_realtime.dart';
 import '../chat/models.dart';
-import '../connections/connections_providers.dart';
 import '../connections/models.dart';
 
 /// Bottom navigation between the signed-in tabs; each tab keeps its own navigation stack.
@@ -39,51 +38,27 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     _sessionInvited = _realtime.studySessionInvited.listen(_onSessionInvited);
   }
 
-  /// Looks up who an event is about. The lists refresh on the same event, so wait for them.
-  Future<void> _notify({
-    required Future<String?> Function() name,
-    required String Function(String name) message,
-    required String actionLabel,
-    required String route,
-  }) async {
-    String? who;
-
-    try {
-      who = await name();
-    } catch (_) {
-      // The lists may fail to load; fall back to a generic message.
-    }
-
+  void _showSnack({required String message, required String actionLabel, required String route}) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message(who ?? 'Someone')),
+          content: Text(message),
           action: SnackBarAction(label: actionLabel, onPressed: () => context.push(route)),
         ),
       );
   }
 
-  void _onRequestReceived(ConnectionEvent event) => _notify(
-        name: () async {
-          final requests = await ref.read(incomingRequestsProvider.future);
-
-          return requests.where((x) => x.userId == event.userId).firstOrNull?.displayName;
-        },
-        message: (name) => '$name wants to connect',
+  void _onRequestReceived(ConnectionEvent event) => _showSnack(
+        message: '${event.displayName} wants to connect',
         actionLabel: 'View',
         route: '/profile/connections',
       );
 
-  void _onRequestAccepted(ConnectionEvent event) => _notify(
-        name: () async {
-          final connections = await ref.read(connectionsProvider.future);
-
-          return connections.where((x) => x.userId == event.userId).firstOrNull?.displayName;
-        },
-        message: (name) => '$name accepted your request',
+  void _onRequestAccepted(ConnectionEvent event) => _showSnack(
+        message: '${event.displayName} accepted your request',
         actionLabel: 'View',
         route: '/discover/${event.userId}',
       );

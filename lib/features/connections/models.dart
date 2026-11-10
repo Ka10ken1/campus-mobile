@@ -56,13 +56,15 @@ class Connection {
 }
 
 class ConnectionEvent {
-  const ConnectionEvent({required this.requestId, required this.userId});
+  const ConnectionEvent({required this.requestId, required this.userId, required this.displayName});
 
   final String requestId;
   final String userId;
+  final String displayName;
 
   factory ConnectionEvent.fromJson(Map<String, dynamic> json) => ConnectionEvent(
         requestId: json['requestId'] as String,
         userId: json['userId'] as String,
+        displayName: json['displayName'] as String,
       );
 }
