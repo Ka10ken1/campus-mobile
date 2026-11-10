@@ -19,6 +19,7 @@ final studentProfileProvider = FutureProvider.autoDispose.family<StudentProfile,
   invalidateWhen(ref, [
     realtime.connectionRequestReceived.where((event) => event.userId == id),
     realtime.connectionRequestAccepted.where((event) => event.userId == id),
+    realtime.connectionChanged.where((userId) => userId == id),
     realtime.resynced,
   ]);
 

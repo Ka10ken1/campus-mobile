@@ -18,6 +18,7 @@ class ChatRealtime {
   final _reads = StreamController<ConversationRead>.broadcast();
   final _requestReceived = StreamController<ConnectionEvent>.broadcast();
   final _requestAccepted = StreamController<ConnectionEvent>.broadcast();
+  final _connectionChanged = StreamController<String>.broadcast();
   final _groupChanged = StreamController<String>.broadcast();
   final _sessionInvited = StreamController<String>.broadcast();
   final _resynced = StreamController<void>.broadcast();
@@ -40,6 +41,9 @@ class ChatRealtime {
 
   /// Someone accepted my connection request; [ConnectionEvent.userId] is who accepted.
   Stream<ConnectionEvent> get connectionRequestAccepted => _requestAccepted.stream;
+
+  /// A connection with this user was removed or a request from them was cancelled.
+  Stream<String> get connectionChanged => _connectionChanged.stream;
 
   /// A group I'm in (or was just removed from) was created, changed or deleted; carries its conversation id.
   Stream<String> get groupChanged => _groupChanged.stream;
@@ -77,6 +81,9 @@ class ChatRealtime {
     }));
     connection.on('ConnectionRequestAccepted', _safely((args) {
       _requestAccepted.add(ConnectionEvent.fromJson(args!.first as Map<String, dynamic>));
+    }));
+    connection.on('ConnectionChanged', _safely((args) {
+      _connectionChanged.add((args!.first as Map<String, dynamic>)['userId'] as String);
     }));
     connection.onreconnecting(({error}) => offline.value = true);
     connection.onreconnected(({connectionId}) {

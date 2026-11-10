@@ -18,7 +18,7 @@ final incomingRequestsProvider = FutureProvider<List<ConnectionRequest>>((ref) {
 
   final realtime = ref.watch(chatRealtimeProvider);
 
-  invalidateWhen(ref, [realtime.connectionRequestReceived, realtime.resynced]);
+  invalidateWhen(ref, [realtime.connectionRequestReceived, realtime.connectionChanged, realtime.resynced]);
 
   return ref.watch(connectionsRepositoryProvider).getIncomingRequests();
 });
@@ -30,7 +30,7 @@ final incomingRequestCountProvider = Provider<int>(
 final sentRequestsProvider = FutureProvider.autoDispose<List<ConnectionRequest>>((ref) {
   final realtime = ref.watch(chatRealtimeProvider);
 
-  invalidateWhen(ref, [realtime.connectionRequestAccepted, realtime.resynced]);
+  invalidateWhen(ref, [realtime.connectionRequestAccepted, realtime.connectionChanged, realtime.resynced]);
 
   return ref.watch(connectionsRepositoryProvider).getSentRequests();
 });
@@ -42,7 +42,7 @@ final connectionsProvider = FutureProvider<List<Connection>>((ref) {
 
   final realtime = ref.watch(chatRealtimeProvider);
 
-  invalidateWhen(ref, [realtime.connectionRequestAccepted, realtime.resynced]);
+  invalidateWhen(ref, [realtime.connectionRequestAccepted, realtime.connectionChanged, realtime.resynced]);
 
   return ref.watch(connectionsRepositoryProvider).getConnections();
 });

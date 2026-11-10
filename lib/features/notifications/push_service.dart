@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api_client.dart';
 
@@ -20,9 +22,12 @@ String? routeForPush(Map<String, dynamic> data) {
 }
 
 class PushService {
-  PushService(this._client);
+  PushService(this._client, [FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
+
+  static const _installationIdKey = 'installation_id';
 
   final ApiClient _client;
+  final FlutterSecureStorage _storage;
 
   String? _token;
   StreamSubscription<String>? _refreshes;
@@ -66,10 +71,28 @@ class PushService {
     }
   }
 
+  // A random secret that stays on this device, so the API can tell this installation from someone who only has its token.
+  Future<String> _installationId() async {
+    final existing = await _storage.read(key: _installationIdKey);
+
+    if (existing != null) return existing;
+
+    final random = Random.secure();
+    final id = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+
+    await _storage.write(key: _installationIdKey, value: id);
+
+    return id;
+  }
+
   Future<void> _send(String token) async {
     await _client.dio.put<void>(
       '/devices',
-      data: {'token': token, 'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'Ios' : 'Android'},
+      data: {
+        'token': token,
+        'installationId': await _installationId(),
+        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'Ios' : 'Android',
+      },
     );
 
     _token = token;
