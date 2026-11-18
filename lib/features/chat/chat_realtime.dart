@@ -15,6 +15,7 @@ class ChatRealtime {
   final ApiClient _client;
 
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _messageUpdates = StreamController<ChatMessage>.broadcast();
   final _reads = StreamController<ConversationRead>.broadcast();
   final _requestReceived = StreamController<ConnectionEvent>.broadcast();
   final _requestAccepted = StreamController<ConnectionEvent>.broadcast();
@@ -33,6 +34,9 @@ class ChatRealtime {
   var _everConnected = false;
 
   Stream<ChatMessage> get messages => _messages.stream;
+
+  /// A message was edited, deleted or reacted to; carries the whole message as it is now.
+  Stream<ChatMessage> get messageUpdates => _messageUpdates.stream;
 
   Stream<ConversationRead> get reads => _reads.stream;
 
@@ -66,6 +70,9 @@ class ChatRealtime {
 
     connection.on('MessageReceived', _safely((args) {
       _messages.add(ChatMessage.fromJson(args!.first as Map<String, dynamic>));
+    }));
+    connection.on('MessageUpdated', _safely((args) {
+      _messageUpdates.add(ChatMessage.fromJson(args!.first as Map<String, dynamic>));
     }));
     connection.on('ConversationRead', _safely((args) {
       _reads.add(ConversationRead.fromJson(args!.first as Map<String, dynamic>));

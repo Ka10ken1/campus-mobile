@@ -53,7 +53,7 @@ class _FakeChatRepository extends ChatRepository {
   Future<void> markRead(String conversationId) async {}
 
   @override
-  Future<ChatMessage> sendMessage(String conversationId, String body) {
+  Future<ChatMessage> sendMessage(String conversationId, String body, {String? replyToMessageId, String? attachmentFileId}) {
     final completer = Completer<ChatMessage>();
 
     sends.add(completer);

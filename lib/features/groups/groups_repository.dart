@@ -24,6 +24,18 @@ class GroupsRepository {
   Future<void> update(String id, {required String name, String? description}) =>
       _client.dio.put<void>('/groups/$id', data: {'name': name, 'description': description});
 
+  Future<GroupDetail> setPhoto(String id, String fileId) async {
+    final response = await _client.dio.put<Map<String, dynamic>>('/groups/$id/photo', data: {'fileId': fileId});
+
+    return GroupDetail.fromJson(response.data!);
+  }
+
+  Future<GroupDetail> removePhoto(String id) async {
+    final response = await _client.dio.delete<Map<String, dynamic>>('/groups/$id/photo');
+
+    return GroupDetail.fromJson(response.data!);
+  }
+
   Future<void> delete(String id) => _client.dio.delete<void>('/groups/$id');
 
   Future<void> addMembers(String id, List<String> userIds) =>

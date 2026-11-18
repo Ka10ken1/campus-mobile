@@ -65,6 +65,7 @@ class ConversationsController extends AsyncNotifier<List<Conversation>> {
     final realtime = ref.watch(chatRealtimeProvider);
     final subscriptions = [
       realtime.messages.listen((message) => _onMessage(message, userId)),
+      realtime.messageUpdates.listen(_onMessageUpdated),
       realtime.reads.listen((read) => _onRead(read, userId)),
       realtime.groupChanged.listen((_) => _onGroupChanged()),
       realtime.resynced.listen((_) => refresh()),
@@ -120,6 +121,15 @@ class ConversationsController extends AsyncNotifier<List<Conversation>> {
       message.conversationId,
       (x) => x.copyWith(lastMessage: message, unreadCount: isUnread ? x.unreadCount + 1 : null),
     );
+  }
+
+  /// Keeps the chat list preview in step when the last message is edited or deleted.
+  void _onMessageUpdated(ChatMessage message) {
+    final conversation = state.value?.where((x) => x.id == message.conversationId).firstOrNull;
+
+    if (conversation?.lastMessage?.id != message.id) return;
+
+    _update(message.conversationId, (x) => x.copyWith(lastMessage: message));
   }
 
   void _onRead(ConversationRead read, String userId) {

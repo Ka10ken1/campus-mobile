@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/session_controller.dart';
 import '../chat/chat_providers.dart';
+import '../chat/models.dart' show pdfContentType;
 import '../chat/time_format.dart';
+import '../files/content_types.dart';
+import '../files/files_repository.dart';
 import 'groups_providers.dart';
 import 'models.dart';
+
+const _photoMaxSide = 512.0;
+const _photoQuality = 85;
 
 class GroupInfoScreen extends ConsumerStatefulWidget {
   const GroupInfoScreen({super.key, required this.groupId});
@@ -181,6 +188,74 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
     });
   }
 
+  Future<void> _photoActions(GroupDetail group) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(group.photoUrl == null ? 'Add a group photo' : 'Change group photo'),
+              onTap: () => Navigator.pop(context, 'change'),
+            ),
+            if (group.photoUrl != null)
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+                title: Text('Remove group photo', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                onTap: () => Navigator.pop(context, 'remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    switch (action) {
+      case 'change':
+        await _changePhoto();
+      case 'remove':
+        await _run(() async {
+          await ref.read(groupsRepositoryProvider).removePhoto(id);
+          ref.invalidate(groupProvider(id));
+          await ref.read(conversationsProvider.notifier).refresh();
+        });
+    }
+  }
+
+  Future<void> _changePhoto() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: _photoMaxSide,
+      maxHeight: _photoMaxSide,
+      imageQuality: _photoQuality,
+    );
+
+    if (picked == null || !mounted) return;
+
+    final contentType = contentTypeOf(picked.name);
+
+    if (contentType == null || contentType == pdfContentType) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose a JPEG, PNG or WebP image.')));
+      return;
+    }
+
+    await _run(() async {
+      final fileId = await ref.read(filesRepositoryProvider).upload(
+            bytes: await picked.readAsBytes(),
+            contentType: contentType,
+            fileName: picked.name,
+          );
+
+      await ref.read(groupsRepositoryProvider).setPhoto(id, fileId);
+      ref.invalidate(groupProvider(id));
+      await ref.read(conversationsProvider.notifier).refresh();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -227,7 +302,43 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: GroupAvatar(size: 84)),
+                    Center(
+                      child: group.isOwner
+                          ? Semantics(
+                              button: true,
+                              label: group.photoUrl == null ? 'Add a group photo' : 'Change group photo',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(84 * 0.34),
+                                onTap: _busy ? null : () => _photoActions(group),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    GroupAvatar(size: 84, url: group.photoUrl),
+                                    Positioned(
+                                      right: -4,
+                                      bottom: -4,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.iris,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2),
+                                        ),
+                                        child: _busy
+                                            ? const SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                              )
+                                            : const Icon(Icons.photo_camera_outlined, size: 14, color: Colors.white),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : GroupAvatar(size: 84, url: group.photoUrl),
+                    ),
                     const SizedBox(height: 14),
                     Text(
                       group.name,
