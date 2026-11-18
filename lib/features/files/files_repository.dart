@@ -11,16 +11,9 @@ final filesRepositoryProvider = Provider<FilesRepository>(
   (ref) => FilesRepository(ref.watch(apiClientProvider).dio, Dio()),
 );
 
-class UploadedFile {
-  const UploadedFile({required this.id, this.url});
-
-  final String id;
-
-  /// Set for files in a public bucket.
-  final String? url;
-}
-
 /// Uploads go straight to storage: ask the API for an upload slot, PUT the bytes there, then tell the API it's done.
+/// The returned file id is then passed to whatever uses the file (a message, an avatar, a group photo),
+/// and the API decides where it's kept.
 class FilesRepository {
   FilesRepository(this._api, this._uploader);
 
@@ -29,14 +22,9 @@ class FilesRepository {
   /// A bare client without the API's base URL or bearer token, because the upload URL is signed.
   final Dio _uploader;
 
-  Future<UploadedFile> upload({
-    required String bucket,
-    required Uint8List bytes,
-    required String contentType,
-    String? fileName,
-  }) async {
+  /// Returns the id of the uploaded file.
+  Future<String> upload({required Uint8List bytes, required String contentType, String? fileName}) async {
     final slot = await _api.post<Map<String, dynamic>>('/files', data: {
-      'bucket': bucket,
       'fileName': fileName,
       'contentType': contentType,
       'sizeBytes': bytes.length,
@@ -51,7 +39,7 @@ class FilesRepository {
     final scheme = Uri.tryParse(uploadUrl)?.scheme;
 
     if (scheme != 'https' && !(scheme == 'http' && !kReleaseMode)) {
-      throw ApiException(message: 'Could not upload the image (invalid upload address).');
+      throw ApiException(message: 'Could not upload the file (invalid upload address).');
     }
 
     try {
@@ -71,13 +59,13 @@ class FilesRepository {
       throw ApiException(
         message: status == null
             ? "Can't reach storage. Check your connection and try again."
-            : 'Could not upload the image (storage error $status).',
+            : 'Could not upload the file (storage error $status).',
         statusCode: status,
       );
     }
 
-    final done = await _api.post<Map<String, dynamic>>('/files/$fileId/complete');
+    await _api.post<void>('/files/$fileId/complete');
 
-    return UploadedFile(id: fileId, url: done.data!['url'] as String?);
+    return fileId;
   }
 }

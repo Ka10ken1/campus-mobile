@@ -164,24 +164,38 @@ class UserAvatar extends StatelessWidget {
 
 /// A group's avatar: a rounded square, so groups read differently from people at a glance.
 class GroupAvatar extends StatelessWidget {
-  const GroupAvatar({super.key, this.size = 56, this.background, this.foreground});
+  const GroupAvatar({super.key, this.size = 56, this.url, this.background, this.foreground});
 
   final double size;
+
+  /// The group's photo; the group icon is shown without one, or if it can't be loaded.
+  final String? url;
   final Color? background;
   final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(size * 0.34);
 
-    return Container(
+    final placeholder = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: background ?? scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(size * 0.34),
-      ),
+      decoration: BoxDecoration(color: background ?? scheme.primaryContainer, borderRadius: radius),
       child: Icon(Icons.groups_2_outlined, size: size * 0.46, color: foreground ?? scheme.onPrimaryContainer),
+    );
+
+    if (url == null) return placeholder;
+
+    return ClipRRect(
+      borderRadius: radius,
+      child: Image.network(
+        url!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      ),
     );
   }
 }

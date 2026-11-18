@@ -33,11 +33,13 @@ class GroupDetail {
     required this.members,
     required this.createdAt,
     this.description,
+    this.photoUrl,
   });
 
   final String id;
   final String name;
   final String? description;
+  final String? photoUrl;
 
   /// I own it.
   final bool isOwner;
@@ -50,6 +52,7 @@ class GroupDetail {
         id: json['id'] as String,
         name: json['name'] as String,
         description: json['description'] as String?,
+        photoUrl: json['photoUrl'] as String?,
         isOwner: json['myRole'] == 'Owner',
         members: (json['members'] as List<dynamic>).map((e) => GroupMember.fromJson(e as Map<String, dynamic>)).toList(),
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),

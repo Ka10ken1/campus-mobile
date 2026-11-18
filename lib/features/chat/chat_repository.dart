@@ -36,10 +36,49 @@ class ChatRepository {
     return MessagesPage.fromJson(response.data!);
   }
 
-  Future<ChatMessage> sendMessage(String conversationId, String body) async {
+  Future<ChatMessage> sendMessage(
+    String conversationId,
+    String body, {
+    String? replyToMessageId,
+    String? attachmentFileId,
+  }) async {
     final response = await _client.dio.post<Map<String, dynamic>>(
       '/conversations/$conversationId/messages',
+      data: {'body': body, 'replyToMessageId': ?replyToMessageId, 'attachmentFileId': ?attachmentFileId},
+    );
+
+    return ChatMessage.fromJson(response.data!);
+  }
+
+  Future<ChatMessage> editMessage(String conversationId, String messageId, String body) async {
+    final response = await _client.dio.put<Map<String, dynamic>>(
+      '/conversations/$conversationId/messages/$messageId',
       data: {'body': body},
+    );
+
+    return ChatMessage.fromJson(response.data!);
+  }
+
+  /// Deletes the message for everyone; it stays in the chat as a "deleted" placeholder.
+  Future<ChatMessage> deleteMessage(String conversationId, String messageId) async {
+    final response = await _client.dio.delete<Map<String, dynamic>>('/conversations/$conversationId/messages/$messageId');
+
+    return ChatMessage.fromJson(response.data!);
+  }
+
+  /// Sets my reaction, replacing any I had on this message.
+  Future<ChatMessage> setReaction(String conversationId, String messageId, ReactionType reaction) async {
+    final response = await _client.dio.put<Map<String, dynamic>>(
+      '/conversations/$conversationId/messages/$messageId/reaction',
+      data: {'reaction': reaction.apiValue},
+    );
+
+    return ChatMessage.fromJson(response.data!);
+  }
+
+  Future<ChatMessage> removeReaction(String conversationId, String messageId) async {
+    final response = await _client.dio.delete<Map<String, dynamic>>(
+      '/conversations/$conversationId/messages/$messageId/reaction',
     );
 
     return ChatMessage.fromJson(response.data!);

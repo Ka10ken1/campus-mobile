@@ -268,11 +268,11 @@ class _ConversationTile extends StatelessWidget {
     final isDeactivated = user?.isDeactivated ?? false;
     final lastMessage = conversation.lastMessage;
     final unread = conversation.unreadCount > 0;
-    final preview = lastMessage == null
-        ? (conversation.isGroup ? 'No messages yet' : '')
-        : lastMessage.senderId == myId
-            ? 'You: ${lastMessage.body}'
-            : lastMessage.body;
+    final preview = switch (lastMessage) {
+      null => conversation.isGroup ? 'No messages yet' : '',
+      ChatMessage(isDeleted: true) => lastMessage.senderId == myId ? 'You deleted a message' : 'Message deleted',
+      _ => lastMessage.senderId == myId ? 'You: ${lastMessage.preview}' : lastMessage.preview,
+    };
 
     return ListTile(
       onTap: onTap,
@@ -281,7 +281,7 @@ class _ConversationTile extends StatelessWidget {
       leading: Opacity(
         opacity: isDeactivated ? 0.5 : 1,
         child: user == null
-            ? const GroupAvatar(size: 56)
+            ? GroupAvatar(size: 56, url: conversation.photoUrl)
             : UserAvatar(name: user.displayName, url: user.avatarUrl, radius: 28),
       ),
       title: Text(

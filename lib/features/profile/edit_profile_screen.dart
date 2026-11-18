@@ -10,6 +10,8 @@ import '../../core/widgets/chip_list_field.dart';
 import '../../core/widgets/error_banner.dart';
 import '../../core/widgets/feedback.dart';
 import '../auth/session_controller.dart';
+import '../chat/models.dart' show pdfContentType;
+import '../files/content_types.dart';
 import '../files/files_repository.dart';
 
 // Limits enforced by the API.
@@ -18,7 +20,6 @@ const _bioMaxLength = 500;
 const _maxListItems = 10;
 const _listItemMaxLength = 40;
 
-const _avatarBucket = 'avatars';
 const _avatarMaxSide = 512.0;
 const _avatarQuality = 85;
 
@@ -93,19 +94,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
 
     if (picked == null) return;
 
-    final contentType = _contentTypeOf(picked.path);
+    final contentType = contentTypeOf(picked.path);
 
-    if (contentType == null) return showError('Choose a JPEG, PNG or WebP image.');
+    if (contentType == null || contentType == pdfContentType) return showError('Choose a JPEG, PNG or WebP image.');
 
     await runAction(() async {
-      final uploaded = await ref.read(filesRepositoryProvider).upload(
-            bucket: _avatarBucket,
+      final fileId = await ref.read(filesRepositoryProvider).upload(
             bytes: await picked.readAsBytes(),
             contentType: contentType,
             fileName: picked.name,
           );
 
-      final user = await ref.read(profileRepositoryProvider).setAvatar(uploaded.id);
+      final user = await ref.read(profileRepositoryProvider).setAvatar(fileId);
 
       ref.read(sessionProvider.notifier).setUser(user);
     });
@@ -128,17 +128,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> with Asyn
     });
   }
 
-  static String? _contentTypeOf(String path) {
-    final dot = path.lastIndexOf('.');
-    final extension = dot == -1 ? '' : path.substring(dot + 1).toLowerCase();
-
-    return switch (extension) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      _ => null,
-    };
-  }
 
   Future<void> _save() async {
     final displayName = _displayName.text.trim();

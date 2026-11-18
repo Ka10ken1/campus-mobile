@@ -39,33 +39,30 @@ void main() {
       if (options.path == '/files') {
         return {
           'fileId': 'f1',
-          'mediaStoreId': 'm1',
           'uploadUrl': 'https://storage.test/m1/f1.jpg?sig=abc',
           'contentType': 'image/jpeg',
           'expiresAt': '2026-11-04T10:00:00Z',
         };
       }
 
-      return {'id': 'f1', 'url': 'https://cdn.test/m1/f1.jpg', 'contentType': 'image/jpeg', 'sizeBytes': 3, 'status': 'Ready'};
+      return {'id': 'f1', 'contentType': 'image/jpeg', 'sizeBytes': 3, 'status': 'Ready'};
     });
     final uploadAdapter = _FakeAdapter((_) => null);
 
     api.httpClientAdapter = apiAdapter;
     uploader.httpClientAdapter = uploadAdapter;
 
-    final uploaded = await FilesRepository(api, uploader).upload(
-      bucket: 'avatars',
+    final fileId = await FilesRepository(api, uploader).upload(
       bytes: Uint8List.fromList([1, 2, 3]),
       contentType: 'image/jpeg',
       fileName: 'me.jpg',
     );
 
-    expect(uploaded.id, 'f1');
-    expect(uploaded.url, 'https://cdn.test/m1/f1.jpg');
+    expect(fileId, 'f1');
 
     expect(apiAdapter.requests.map((r) => r.path), ['/files', '/files/f1/complete']);
+    // The app only describes the file; where it's kept is up to the API.
     expect(apiAdapter.requests.first.data, {
-      'bucket': 'avatars',
       'fileName': 'me.jpg',
       'contentType': 'image/jpeg',
       'sizeBytes': 3,
