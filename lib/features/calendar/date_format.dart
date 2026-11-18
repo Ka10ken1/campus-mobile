@@ -64,3 +64,19 @@ String? formatStartsIn(DateTime start, DateTime now) {
 
   return 'in $days ${days == 1 ? 'day' : 'days'}';
 }
+
+/// Reminder choices offered when adding an event, in minutes before it starts.
+const reminderPresets = [0, 5, 15, 30, 60, 24 * 60];
+
+/// "At start time", "15 min before", "1 h before" or "1 day before".
+String formatReminder(int minutes) {
+  if (minutes == 0) return 'At start time';
+  if (minutes % (24 * 60) == 0) {
+    final days = minutes ~/ (24 * 60);
+
+    return '$days ${days == 1 ? 'day' : 'days'} before';
+  }
+  if (minutes % 60 == 0) return '${minutes ~/ 60} h before';
+
+  return '$minutes min before';
+}

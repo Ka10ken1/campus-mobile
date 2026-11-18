@@ -17,6 +17,7 @@ String? routeForPush(Map<String, dynamic> data) {
     'connection_request' => '/profile/connections',
     'connection_accepted' => value('userId') == null ? null : '/discover/${value('userId')}',
     'study_session' => value('sessionId') == null ? null : '/plan/session/${value('sessionId')}',
+    'calendar_reminder' => value('studySessionId') == null ? '/plan' : '/plan/session/${value('studySessionId')}',
     _ => null,
   };
 }

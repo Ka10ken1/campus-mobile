@@ -23,8 +23,11 @@ class CalendarRepository {
     required DateTime startsAt,
     required DateTime endsAt,
     required bool isAllDay,
-  }) =>
-      _client.dio.post<void>('/calendar/events', data: _eventBody(title, notes, location, startsAt, endsAt, isAllDay));
+    int? reminderMinutesBefore,
+  }) => _client.dio.post<void>(
+    '/calendar/events',
+    data: _eventBody(title, notes, location, startsAt, endsAt, isAllDay, reminderMinutesBefore),
+  );
 
   Future<void> updateEvent(
     String id, {
@@ -34,9 +37,10 @@ class CalendarRepository {
     required DateTime startsAt,
     required DateTime endsAt,
     required bool isAllDay,
+    int? reminderMinutesBefore,
   }) => _client.dio.put<void>(
     '/calendar/events/$id',
-    data: _eventBody(title, notes, location, startsAt, endsAt, isAllDay),
+    data: _eventBody(title, notes, location, startsAt, endsAt, isAllDay, reminderMinutesBefore),
   );
 
   Future<void> deleteEvent(String id) => _client.dio.delete<void>('/calendar/events/$id');
@@ -115,6 +119,7 @@ class CalendarRepository {
     DateTime startsAt,
     DateTime endsAt,
     bool isAllDay,
+    int? reminderMinutesBefore,
   ) => {
     'title': title,
     'notes': notes,
@@ -122,6 +127,7 @@ class CalendarRepository {
     'startsAt': startsAt.toUtc().toIso8601String(),
     'endsAt': endsAt.toUtc().toIso8601String(),
     'isAllDay': isAllDay,
+    'reminderMinutesBefore': reminderMinutesBefore,
   };
 
   static Map<String, dynamic> _sessionBody(
