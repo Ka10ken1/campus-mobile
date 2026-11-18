@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/async_action.dart';
+import '../../core/widgets/picker_field.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
 import '../../core/widgets/feedback.dart';
@@ -39,6 +40,7 @@ class _EventFormState extends ConsumerState<_EventForm> with AsyncActionState<_E
   late DateTime _start;
   late DateTime _end;
   late bool _allDay;
+  int? _reminder;
 
   bool get _editing => widget.event != null;
 
@@ -59,6 +61,7 @@ class _EventFormState extends ConsumerState<_EventForm> with AsyncActionState<_E
     _start = event?.startsAt ?? defaultStart;
     _end = event?.endsAt ?? defaultStart.add(const Duration(hours: 1));
     _allDay = event?.isAllDay ?? false;
+    _reminder = event?.reminderMinutesBefore;
   }
 
   @override
@@ -164,6 +167,7 @@ class _EventFormState extends ConsumerState<_EventForm> with AsyncActionState<_E
         startsAt: _start,
         endsAt: _end,
         isAllDay: _allDay,
+        reminderMinutesBefore: _reminder,
       );
     } else {
       await repository.createEvent(
@@ -173,6 +177,7 @@ class _EventFormState extends ConsumerState<_EventForm> with AsyncActionState<_E
         startsAt: _start,
         endsAt: _end,
         isAllDay: _allDay,
+        reminderMinutesBefore: _reminder,
       );
     }
 
@@ -308,6 +313,20 @@ class _EventFormState extends ConsumerState<_EventForm> with AsyncActionState<_E
                   ),
                 ],
               ],
+            ),
+            const SizedBox(height: 14),
+            PickerField<int>(
+              label: 'Reminder',
+              icon: Icons.notifications_none_rounded,
+              anyLabel: 'No reminder',
+              value: _reminder,
+              valueLabel: _reminder == null ? null : formatReminder(_reminder!),
+              enabled: !busy,
+              options: [
+                for (final minutes in {...reminderPresets, ?_reminder})
+                  PickerOption(value: minutes, label: formatReminder(minutes)),
+              ],
+              onChanged: (value) => setState(() => _reminder = value),
             ),
             const SizedBox(height: 14),
             TextField(

@@ -99,6 +99,15 @@ void main() {
     expect(formatStartsIn(DateTime(2026, 11, 10, 11), now), isNull);
   });
 
+  test('formatReminder names how long before the start', () {
+    expect(formatReminder(0), 'At start time');
+    expect(formatReminder(15), '15 min before');
+    expect(formatReminder(90), '90 min before');
+    expect(formatReminder(60), '1 h before');
+    expect(formatReminder(24 * 60), '1 day before');
+    expect(formatReminder(2 * 24 * 60), '2 days before');
+  });
+
   testWidgets('SessionCard shows the title, the people going and my answer', (tester) async {
     var tapped = false;
 

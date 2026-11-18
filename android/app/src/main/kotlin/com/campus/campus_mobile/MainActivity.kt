@@ -21,6 +21,7 @@ class MainActivity : FlutterActivity() {
             Triple("messages", R.string.channel_messages to R.string.channel_messages_description, NotificationManager.IMPORTANCE_HIGH),
             Triple("connections", R.string.channel_connections to R.string.channel_connections_description, NotificationManager.IMPORTANCE_DEFAULT),
             Triple("sessions", R.string.channel_sessions to R.string.channel_sessions_description, NotificationManager.IMPORTANCE_DEFAULT),
+            Triple("reminders", R.string.channel_reminders to R.string.channel_reminders_description, NotificationManager.IMPORTANCE_HIGH),
         )
 
         for ((id, text, importance) in channels) {
