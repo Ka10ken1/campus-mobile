@@ -108,6 +108,14 @@ void main() {
     expect(formatReminder(2 * 24 * 60), '2 days before');
   });
 
+  test('formatReminder for all-day events names the day and the time', () {
+    expect(formatReminder(-9 * 60, allDay: true), 'On the day at 9:00');
+    expect(formatReminder(15 * 60, allDay: true), '1 day before at 9:00');
+    expect(formatReminder(39 * 60, allDay: true), '2 days before at 9:00');
+    expect(formatReminder(0, allDay: true), 'On the day at 0:00');
+    expect(formatReminder(-(8 * 60 + 30), allDay: true), 'On the day at 8:30');
+  });
+
   testWidgets('SessionCard shows the title, the people going and my answer', (tester) async {
     var tapped = false;
 
