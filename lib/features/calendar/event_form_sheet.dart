@@ -139,6 +139,8 @@ class _EventFormState extends ConsumerState<_EventForm> with AsyncActionState<_E
   void _toggleAllDay(bool value) {
     setState(() {
       _allDay = value;
+      // Reminders count from midnight for all-day events, so switch to the matching default.
+      if (_reminder != null) _reminder = value ? allDayReminderPresets.first : 15;
 
       if (value) {
         _start = dateOnly(_start);
@@ -320,11 +322,11 @@ class _EventFormState extends ConsumerState<_EventForm> with AsyncActionState<_E
               icon: Icons.notifications_none_rounded,
               anyLabel: 'No reminder',
               value: _reminder,
-              valueLabel: _reminder == null ? null : formatReminder(_reminder!),
+              valueLabel: _reminder == null ? null : formatReminder(_reminder!, allDay: _allDay),
               enabled: !busy,
               options: [
-                for (final minutes in {...reminderPresets, ?_reminder})
-                  PickerOption(value: minutes, label: formatReminder(minutes)),
+                for (final minutes in {...(_allDay ? allDayReminderPresets : reminderPresets), ?_reminder})
+                  PickerOption(value: minutes, label: formatReminder(minutes, allDay: _allDay)),
               ],
               onChanged: (value) => setState(() => _reminder = value),
             ),
