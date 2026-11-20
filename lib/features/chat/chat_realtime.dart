@@ -22,6 +22,7 @@ class ChatRealtime {
   final _connectionChanged = StreamController<String>.broadcast();
   final _groupChanged = StreamController<String>.broadcast();
   final _sessionInvited = StreamController<String>.broadcast();
+  final _serviceTierChanged = StreamController<void>.broadcast();
   final _resynced = StreamController<void>.broadcast();
 
   /// True while the live connection is down (reconnecting or retrying), so screens can say so.
@@ -54,6 +55,9 @@ class ChatRealtime {
 
   /// Someone invited me to a study session; carries the session id.
   Stream<String> get studySessionInvited => _sessionInvited.stream;
+
+  /// An admin gave me a service tier or took it away.
+  Stream<void> get serviceTierChanged => _serviceTierChanged.stream;
 
   /// Fires after the connection comes back, since events may have been missed while it was down.
   Stream<void> get resynced => _resynced.stream;
@@ -91,6 +95,9 @@ class ChatRealtime {
     }));
     connection.on('ConnectionChanged', _safely((args) {
       _connectionChanged.add((args!.first as Map<String, dynamic>)['userId'] as String);
+    }));
+    connection.on('ServiceTierChanged', _safely((_) {
+      _serviceTierChanged.add(null);
     }));
     connection.onreconnecting(({error}) => offline.value = true);
     connection.onreconnected(({connectionId}) {

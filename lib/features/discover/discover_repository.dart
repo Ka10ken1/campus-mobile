@@ -8,9 +8,11 @@ class DiscoverRepository {
 
   static const pageSize = 20;
 
-  Future<PagedResult<StudentSummary>> discover(DiscoverFilters filters, {required int page}) async {
+  /// [allUniversities] needs the cross-university discovery feature; without it the API only returns
+  /// students at the user's own university and the ones nearby.
+  Future<PagedResult<StudentSummary>> discover(DiscoverFilters filters, {required int page, required bool allUniversities}) async {
     final response = await _client.dio.get<Map<String, dynamic>>(
-      '/users',
+      allUniversities ? '/users/all-universities' : '/users',
       queryParameters: {...filters.toQuery(), 'page': page, 'pageSize': pageSize},
     );
 
