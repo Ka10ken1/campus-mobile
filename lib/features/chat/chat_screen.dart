@@ -27,8 +27,8 @@ import 'reaction_icons.dart';
 import 'report_sheet.dart';
 import 'time_format.dart';
 import '../service_tier/limit_dialog.dart';
+import '../service_tier/service_tier_providers.dart';
 
-const _maxAttachmentBytes = 15 * 1024 * 1024;
 const _photoMaxSide = 2048.0;
 const _photoQuality = 85;
 
@@ -478,8 +478,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
       if (picked == null || !mounted) return;
 
-      if (picked.bytes.length > _maxAttachmentBytes) {
-        showInfoSnack(context, 'Files can be at most ${formatFileSize(_maxAttachmentBytes)}.');
+      final maxBytes = await _uploadMaxBytes();
+
+      if (!mounted) return;
+
+      if (maxBytes != null && picked.bytes.length > maxBytes) {
+        showUploadTooLarge(Navigator.of(context), maxBytes);
         return;
       }
 
@@ -488,6 +492,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _inputFocus.requestFocus();
     } catch (e) {
       if (mounted) showInfoSnack(context, 'Couldn\'t open that file. ${ApiException.from(e).message}');
+    }
+  }
+
+  /// The user's upload limit, or null if it can't be loaded; the API checks the size again either way.
+  Future<int?> _uploadMaxBytes() async {
+    try {
+      return (await ref.read(serviceTierProvider.future))?.uploadMaxBytes;
+    } catch (_) {
+      return null;
     }
   }
 
