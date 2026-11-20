@@ -26,6 +26,7 @@ import 'models.dart';
 import 'reaction_icons.dart';
 import 'report_sheet.dart';
 import 'time_format.dart';
+import '../service_tier/limit_dialog.dart';
 
 const _maxAttachmentBytes = 15 * 1024 * 1024;
 const _photoMaxSide = 2048.0;
@@ -413,7 +414,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (!mounted) return;
 
       setState(() => _messages = _merge([local.copyWith(status: MessageStatus.failed)], _messages));
-      showInfoSnack(context, 'Message not sent. ${ApiException.from(e).message}');
+      if (!showServiceTierLimit(Navigator.of(context), e)) showInfoSnack(context, 'Message not sent. ${ApiException.from(e).message}');
     }
   }
 

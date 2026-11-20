@@ -14,6 +14,7 @@ import '../connections/models.dart';
 import '../profile/profile_view.dart';
 import 'discover_providers.dart';
 import 'models.dart';
+import '../service_tier/limit_dialog.dart';
 
 class StudentProfileScreen extends ConsumerStatefulWidget {
   const StudentProfileScreen({super.key, required this.id});
@@ -32,12 +33,16 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
 
+    final navigator = Navigator.of(context);
+
     setState(() => _busy = true);
 
     try {
       await action();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+      if (mounted && !showServiceTierLimit(navigator, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -73,6 +78,7 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   Future<void> _cancelRequest(StudentProfile student, String requestId) async {
     final connections = ref.read(connectionsRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
 
     await _connection(() => connections.cancel(requestId));
 
@@ -87,7 +93,9 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
               try {
                 await connections.sendRequest(id);
               } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                if (!showServiceTierLimit(navigator, e)) {
+                  messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                }
               }
 
               if (mounted) refreshConnections(ref, profileId: id);

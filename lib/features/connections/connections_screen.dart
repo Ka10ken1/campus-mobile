@@ -11,6 +11,7 @@ import '../chat/chat_repository.dart';
 import '../chat/time_format.dart';
 import 'connections_providers.dart';
 import 'models.dart';
+import '../service_tier/limit_dialog.dart';
 
 class ConnectionsButton extends ConsumerWidget {
   const ConnectionsButton({super.key});
@@ -123,13 +124,14 @@ class ConnectionsScreen extends ConsumerWidget {
 /// Returns whether it succeeded.
 Future<bool> _run(BuildContext context, WidgetRef ref, Future<void> Function() action) async {
   final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
 
   try {
     await action();
 
     return true;
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+    if (!showServiceTierLimit(navigator, e)) messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
 
     return false;
   } finally {
@@ -411,6 +413,7 @@ class _SentTab extends ConsumerWidget {
 
     Future<void> withdraw(ConnectionRequest request) async {
       final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
 
       if (!await _run(context, ref, () => repository.cancel(request.id))) return;
 
@@ -425,7 +428,9 @@ class _SentTab extends ConsumerWidget {
                 try {
                   await repository.sendRequest(request.userId);
                 } catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                  if (!showServiceTierLimit(navigator, e)) {
+                    messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                  }
                 }
 
                 if (context.mounted) refreshConnections(ref);

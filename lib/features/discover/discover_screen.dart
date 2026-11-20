@@ -19,6 +19,7 @@ import '../service_tier/service_tier_providers.dart';
 import 'discover_providers.dart';
 import 'filter_sheet.dart';
 import 'models.dart';
+import '../service_tier/limit_dialog.dart';
 
 class DiscoverScreen extends ConsumerStatefulWidget {
   const DiscoverScreen({super.key});
@@ -532,6 +533,7 @@ class _StudentCardState extends ConsumerState<_StudentCard> {
     if (_busy) return false;
 
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
 
     setState(() => _busy = true);
 
@@ -540,7 +542,7 @@ class _StudentCardState extends ConsumerState<_StudentCard> {
 
       return true;
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+      if (!showServiceTierLimit(navigator, e)) messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
 
       return false;
     } finally {
@@ -588,6 +590,7 @@ class _StudentCardState extends ConsumerState<_StudentCard> {
   Future<void> _cancelRequest() async {
     final repository = ref.read(connectionsRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
 
     if (!await _run(() => _withdrawRequest(repository))) return;
 
@@ -604,7 +607,9 @@ class _StudentCardState extends ConsumerState<_StudentCard> {
               try {
                 await repository.sendRequest(student.id);
               } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                if (!showServiceTierLimit(navigator, e)) {
+                  messenger.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
+                }
               }
 
               if (mounted) refreshConnections(ref);
