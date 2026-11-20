@@ -14,6 +14,8 @@ import '../connections/connections_providers.dart';
 import '../connections/connections_screen.dart';
 import '../connections/connections_repository.dart';
 import '../onboarding/models.dart';
+import '../service_tier/models.dart';
+import '../service_tier/service_tier_providers.dart';
 import 'discover_providers.dart';
 import 'filter_sheet.dart';
 import 'models.dart';
@@ -56,6 +58,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     super.dispose();
   }
 
+  bool get _allUniversities =>
+      ref.read(serviceTierProvider).value?.isEnabled(Features.crossUniversityDiscovery) ?? false;
+
   void _onScroll() {
     if (_scroll.position.extentAfter < 400) _loadMore();
   }
@@ -84,7 +89,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     });
 
     try {
-      final result = await ref.read(discoverRepositoryProvider).discover(_filters, page: _page + 1);
+      final result = await ref
+          .read(discoverRepositoryProvider)
+          .discover(_filters, page: _page + 1, allUniversities: _allUniversities);
 
       if (!mounted || generation != _generation) return;
 
@@ -96,7 +103,12 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       });
     } catch (e) {
       if (mounted && generation == _generation) {
-        final message = ApiException.from(e).message;
+        final error = ApiException.from(e);
+
+        // The tier changed since it was loaded (e.g. Pro ended); reloading it reloads the list.
+        if (error.errorCode == 'ServiceTierLimitReached') ref.invalidate(serviceTierProvider);
+
+        final message = error.message;
 
         setState(() => _error = message);
         if (_refreshing) showInfoSnack(context, 'Couldn\'t refresh. $message');
@@ -142,15 +154,41 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => FilterSheet(initial: _filters),
+      builder: (_) => FilterSheet(
+        initial: _filters,
+        allUniversities: _allUniversities,
+        myUniversity: ref.read(sessionProvider).value?.currentEnrollment?.university,
+      ),
     );
 
     if (filters != null) _setFilters(filters.copyWith(search: _search.text));
   }
 
+  /// Moving between all universities and the user's own plus nearby ones changes which students can show up.
+  void _onScopeChanged(bool? previous, bool? next) {
+    if ((previous ?? false) == (next ?? false)) return;
+
+    final mine = ref.read(sessionProvider).value?.currentEnrollment?.university;
+    final university = _filters.university;
+
+    if (next != true && university != null && university != mine) {
+      _filters = _filters.copyWith(university: () => null);
+    }
+
+    _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(sessionProvider).value?.currentEnrollment;
+    final allUniversities = ref.watch(
+      serviceTierProvider.select((tier) => tier.value?.isEnabled(Features.crossUniversityDiscovery)),
+    );
+
+    ref.listen<bool?>(
+      serviceTierProvider.select((tier) => tier.value?.isEnabled(Features.crossUniversityDiscovery)),
+      _onScopeChanged,
+    );
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -172,7 +210,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                         Text('Discover', style: theme.textTheme.headlineMedium),
                         const SizedBox(height: 2),
                         Text(
-                          'Students who study what you study',
+                          allUniversities == true
+                              ? 'Students who study what you study, at every university'
+                              : 'Students at your university and nearby',
                           style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
@@ -257,7 +297,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         return _Message(
           icon: Icons.groups_2_outlined,
           title: 'No students yet',
-          message: 'Nobody else has finished setting up their profile. Check back soon, or pull down to refresh.',
+          message: _allUniversities
+              ? 'Nobody else has finished setting up their profile. Check back soon, or pull down to refresh.'
+              : 'Nobody at your university or nearby has finished setting up their profile yet. Check back soon, or pull down to refresh.',
           action: OutlinedButton(onPressed: () => _reload(), child: const Text('Refresh')),
         );
       }

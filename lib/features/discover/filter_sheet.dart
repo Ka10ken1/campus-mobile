@@ -9,9 +9,13 @@ import 'models.dart';
 
 /// Edits the discovery filters and pops the result; dismissing the sheet keeps the current ones.
 class FilterSheet extends ConsumerStatefulWidget {
-  const FilterSheet({super.key, required this.initial});
+  const FilterSheet({super.key, required this.initial, required this.allUniversities, this.myUniversity});
 
   final DiscoverFilters initial;
+
+  /// Without cross-university discovery the only university to filter by is the user's own.
+  final bool allUniversities;
+  final University? myUniversity;
 
   @override
   ConsumerState<FilterSheet> createState() => _FilterSheetState();
@@ -49,6 +53,17 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final universities = ref.watch(universitiesProvider).value;
+    final mine = widget.myUniversity;
+    final universityOptions = widget.allUniversities
+        ? [
+            for (final option in universities ?? <UniversityOption>[])
+              PickerOption(
+                value: University(id: option.id, name: option.name),
+                label: option.name,
+                subtitle: '${option.city}, ${option.country}',
+              ),
+          ]
+        : [if (mine != null) PickerOption(value: mine, label: mine.name)];
     final fields = ref.watch(fieldsOfStudyProvider).value;
 
     return Padding(
@@ -64,19 +79,27 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
               label: 'University',
               icon: Icons.school_outlined,
               anyLabel: 'Any university',
-              enabled: universities != null,
+              enabled: !widget.allUniversities || universities != null,
               value: _university,
               valueLabel: _university?.name,
-              options: [
-                for (final option in universities ?? <UniversityOption>[])
-                  PickerOption(
-                    value: University(id: option.id, name: option.name),
-                    label: option.name,
-                    subtitle: '${option.city}, ${option.country}',
-                  ),
-              ],
+              options: universityOptions,
               onChanged: (value) => setState(() => _university = value),
             ),
+            if (!widget.allUniversities) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Finding students at other universities is part of Pro.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             PickerField<FieldOfStudy>(
               label: 'Field of study',
