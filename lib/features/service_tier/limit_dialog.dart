@@ -14,12 +14,31 @@ bool showServiceTierLimit(NavigatorState navigator, Object error) {
 
   if (!exception.isServiceTierLimit || !navigator.mounted) return false;
 
-  final context = navigator.context;
-
-  final container = ProviderScope.containerOf(context, listen: false);
+  final container = ProviderScope.containerOf(navigator.context, listen: false);
   final tierName = container.read(serviceTierProvider).value?.name;
 
   container.invalidate(serviceTierProvider);
+
+  _showLimitDialog(navigator, exception, tierName);
+
+  return true;
+}
+
+/// Explains, before anything is uploaded, that a picked file is over the user's upload limit.
+void showUploadTooLarge(NavigatorState navigator, int limit) {
+  if (!navigator.mounted) return;
+
+  final tierName = ProviderScope.containerOf(navigator.context, listen: false).read(serviceTierProvider).value?.name;
+
+  _showLimitDialog(
+    navigator,
+    ApiException(message: 'This file is too large.', feature: Features.uploadMaxSize, limit: limit),
+    tierName,
+  );
+}
+
+void _showLimitDialog(NavigatorState navigator, ApiException exception, String? tierName) {
+  final context = navigator.context;
 
   final (title, body) = limitMessage(
     exception,
@@ -38,8 +57,6 @@ bool showServiceTierLimit(NavigatorState navigator, Object error) {
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
     ),
   );
-
-  return true;
 }
 
 /// The dialog's title and text for a limit error, worded per feature.

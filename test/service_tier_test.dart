@@ -222,4 +222,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
   });
+
+  group('Upload limit', () {
+    ServiceTierInfo tier({required bool isEnabled, int? limit}) => ServiceTierInfo(
+          id: 'Free',
+          name: 'Free',
+          features: {
+            Features.uploadMaxSize: FeatureAllowance(
+              feature: Features.uploadMaxSize,
+              name: 'Upload size',
+              kind: 'MaxSize',
+              period: 'None',
+              isEnabled: isEnabled,
+              limit: limit,
+            ),
+          },
+        );
+
+    test('is the tier limit in bytes', () {
+      expect(tier(isEnabled: true, limit: 10 * 1024 * 1024).uploadMaxBytes, 10 * 1024 * 1024);
+    });
+
+    test('is null when the tier sets no limit or the feature is missing', () {
+      expect(tier(isEnabled: true).uploadMaxBytes, isNull);
+      expect(const ServiceTierInfo(id: 'Pro', name: 'Pro', features: {}).uploadMaxBytes, isNull);
+    });
+
+    test('is zero when uploads are switched off for the tier', () {
+      expect(tier(isEnabled: false, limit: 10).uploadMaxBytes, 0);
+    });
+  });
+
+  testWidgets('a picked file over the limit explains the limit before uploading', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(theme: buildAppTheme(), home: const Scaffold(body: SizedBox())),
+      ),
+    );
+
+    showUploadTooLarge(tester.state<NavigatorState>(find.byType(Navigator)), 10 * 1024 * 1024);
+    await tester.pumpAndSettle();
+
+    expect(find.text('This file is too large'), findsOneWidget);
+    expect(find.textContaining('up to 10.0 MB'), findsOneWidget);
+  });
 }

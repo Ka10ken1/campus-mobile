@@ -60,6 +60,15 @@ class ServiceTierInfo {
 
   bool isEnabled(String feature) => features[feature]?.isEnabled ?? false;
 
+  /// The largest file the user may upload in bytes; null when the tier sets no limit.
+  int? get uploadMaxBytes {
+    final allowance = features[Features.uploadMaxSize];
+
+    if (allowance == null) return null;
+
+    return allowance.isEnabled ? allowance.limit : 0;
+  }
+
   factory ServiceTierInfo.fromJson(Map<String, dynamic> json) => ServiceTierInfo(
         id: json['id'] as String,
         name: json['name'] as String,
