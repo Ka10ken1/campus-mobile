@@ -23,12 +23,18 @@ import 'features/onboarding/onboarding_screen.dart';
 import 'features/profile/edit_profile_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/settings_screen.dart';
+import 'features/study_plans/plan_form_screen.dart';
+import 'features/study_plans/practice_screen.dart';
+import 'features/study_plans/question_form_screen.dart';
+import 'features/study_plans/study_plan_screen.dart';
+import 'features/study_plans/study_plans_screen.dart';
+import 'features/study_plans/topic_screen.dart';
 
 // Pages pushed on this navigator cover the bottom navigation bar.
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 // Where a signed-in, enrolled user may be; anything else sends them to /discover.
-const _homeLocations = ['/discover', '/chats', '/plan', '/profile'];
+const _homeLocations = ['/discover', '/chats', '/plan', '/study', '/profile'];
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -140,6 +146,68 @@ final routerProvider = Provider<GoRouter>((ref) {
                         path: 'edit',
                         parentNavigatorKey: _rootNavigatorKey,
                         builder: (_, state) => SessionFormScreen(sessionId: state.pathParameters['id']!),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/study',
+                builder: (_, _) => const StudyPlansScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, _) => const PlanFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, state) => StudyPlanScreen(planId: state.pathParameters['id']!),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, state) => PlanFormScreen(planId: state.pathParameters['id']!),
+                      ),
+                      GoRoute(
+                        path: 'topics/:topicId',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, state) => TopicScreen(
+                          planId: state.pathParameters['id']!,
+                          topicId: state.pathParameters['topicId']!,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'practice',
+                            parentNavigatorKey: _rootNavigatorKey,
+                            builder: (_, state) => PracticeScreen(
+                              planId: state.pathParameters['id']!,
+                              topicId: state.pathParameters['topicId']!,
+                            ),
+                          ),
+                          GoRoute(
+                            path: 'questions/new',
+                            parentNavigatorKey: _rootNavigatorKey,
+                            builder: (_, state) => QuestionFormScreen(
+                              planId: state.pathParameters['id']!,
+                              topicId: state.pathParameters['topicId']!,
+                            ),
+                          ),
+                          GoRoute(
+                            path: 'questions/:questionId/edit',
+                            parentNavigatorKey: _rootNavigatorKey,
+                            builder: (_, state) => QuestionFormScreen(
+                              planId: state.pathParameters['id']!,
+                              topicId: state.pathParameters['topicId']!,
+                              questionId: state.pathParameters['questionId']!,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

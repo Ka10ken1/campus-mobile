@@ -150,7 +150,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             const NavigationDestination(
               icon: Icon(Icons.calendar_month_outlined),
               selectedIcon: Icon(Icons.calendar_month),
-              label: 'Plan',
+              label: 'Calendar',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book),
+              label: 'Study',
             ),
             const NavigationDestination(
               icon: Icon(Icons.person_outline),

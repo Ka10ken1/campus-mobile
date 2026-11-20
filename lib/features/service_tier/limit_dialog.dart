@@ -102,7 +102,7 @@ void _showLimitDialog(NavigatorState navigator, ApiException exception, String? 
     ),
     Features.activeStudyPlans when limit != null => (
       'You have $limit active study plan${limit == 1 ? '' : 's'}',
-      'That\'s the limit on $tier. Archive a plan to start a new one.',
+      'That\'s the limit on $tier. Archive or complete a plan to start or unlock another.',
     ),
     Features.monthlyAiHelperRequests when limit != null => (
       'You\'ve used your $limit AI requests this month',

@@ -238,7 +238,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Plan', style: theme.textTheme.headlineMedium),
+                                  Text('Calendar', style: theme.textTheme.headlineMedium),
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [

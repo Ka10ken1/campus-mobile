@@ -1,0 +1,85 @@
+// Study plan API responses shared by the study plan tests.
+
+Map<String, dynamic> planJson({
+  String id = 'p1',
+  String kind = 'Exam',
+  bool isLocked = false,
+  String status = 'Behind',
+  int daysBehind = 1,
+  String? completedAt,
+  String title = '',
+}) => {
+  'id': id,
+  'kind': kind,
+  'title': title.isNotEmpty ? title : (kind == 'Exam' ? 'Linear Algebra final' : 'Learn Python'),
+  'notes': null,
+  'examDate': kind == 'Exam' ? '2026-12-04' : null,
+  'studyWeekdays': ['Monday', 'Wednesday', 'Friday'],
+  'minutesPerDay': 60,
+  'timeZoneId': 'Europe/Tbilisi',
+  'reminderTime': '19:00:00',
+  'completedAt': completedAt,
+  'archivedAt': null,
+  'isLocked': isLocked,
+  'progress': {
+    'today': '2026-11-18',
+    'isStudyDay': true,
+    'status': status,
+    'daysBehind': daysBehind,
+    'daysLeft': kind == 'Exam' ? 16 : null,
+    'studyDaysLeft': kind == 'Exam' ? 7 : null,
+    'remainingMinutes': 300,
+    'requiredMinutesPerDay': kind == 'Exam' ? 43 : null,
+    'minutesToday': 0,
+    'minutesThisWeek': 60,
+    'plannedMinutesThisWeek': 180,
+    'sessionsThisWeek': 1,
+    'plannedSessionsThisWeek': 3,
+    'currentStreak': 4,
+    'confidence': {'notStarted': 2, 'shaky': 1, 'okay': 0, 'confident': 1},
+  },
+  'createdAt': '2026-11-02T09:00:00Z',
+  'updatedAt': '2026-11-02T09:00:00Z',
+};
+
+Map<String, dynamic> detailsJson({bool isLocked = false}) => {
+  'plan': planJson(isLocked: isLocked),
+  'today': {
+    'plannedMinutes': 60,
+    'remainingMinutes': 60,
+    'includesCatchUp': false,
+    'topics': [
+      {'topicId': 't2', 'title': 'Eigenvalues', 'minutes': 35, 'isReview': false},
+    ],
+  },
+  'topics': [
+    {
+      'id': 't1',
+      'title': 'Determinants',
+      'notes': null,
+      'orderIndex': 0,
+      'confidence': 'Confident',
+      'estimatedMinutes': 60,
+      'lastStudiedOn': '2026-11-16',
+      'questionCount': 8,
+      'attachments': [],
+    },
+    {
+      'id': 't2',
+      'title': 'Eigenvalues',
+      'notes': null,
+      'orderIndex': 1,
+      'confidence': 'Shaky',
+      'estimatedMinutes': null,
+      'lastStudiedOn': null,
+      'questionCount': 0,
+      'attachments': [
+        {
+          'id': 'a1',
+          'file': {'id': 'f1', 'contentType': 'application/pdf', 'fileName': 'slides.pdf', 'sizeBytes': 2048, 'url': 'https://files.test/f1'},
+          'createdAt': '2026-11-10T09:00:00Z',
+        },
+      ],
+    },
+  ],
+};
