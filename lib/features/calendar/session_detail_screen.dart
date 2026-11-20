@@ -314,7 +314,7 @@ class _SessionDetailState extends ConsumerState<_SessionDetail> with AsyncAction
                             Icon(Icons.event_available_outlined, size: 16, color: scheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              'Saved in your Plan',
+                              'Saved in your calendar',
                               style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ],

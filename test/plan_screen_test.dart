@@ -40,7 +40,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('Calendar'), findsOneWidget);
     expect(find.text('Calculus lecture'), findsOneWidget);
     expect(find.text('Room 4'), findsOneWidget);
     expect(find.text('Exam prep'), findsOneWidget);

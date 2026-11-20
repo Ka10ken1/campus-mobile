@@ -9,6 +9,7 @@ void main() {
     expect(routeForPush({'type': 'study_session', 'sessionId': 's1'}), '/plan/session/s1');
     expect(routeForPush({'type': 'calendar_reminder', 'eventId': 'e1'}), '/plan');
     expect(routeForPush({'type': 'calendar_reminder', 'eventId': 'e1', 'studySessionId': 's1'}), '/plan/session/s1');
+    expect(routeForPush({'type': 'study_plan_reminder', 'studyPlanId': 'p1'}), '/study/p1');
   });
 
   test('A notification without a usable destination opens nothing', () {
