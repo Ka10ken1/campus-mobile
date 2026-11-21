@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import 'actions.dart';
 import 'file_picking.dart';
 import 'models.dart';
@@ -32,7 +33,7 @@ class TopicScreen extends ConsumerWidget {
 
         return _TopicView(plan: details.plan, topic: topic);
       },
-      loading: () => Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator())),
+      loading: () => Scaffold(appBar: AppBar(), body: const SkeletonCards(count: 4, height: 72)),
       error: (error, _) => Scaffold(
         appBar: AppBar(),
         body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(ApiException.from(error).message))),
@@ -221,7 +222,11 @@ class _TopicView extends ConsumerWidget {
                         ),
                       ),
                     ],
-              loading: () => [const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))],
+              loading: () => [
+                const Skeleton(
+                  child: Column(children: [SkeletonCard(height: 72), SkeletonCard(height: 72), SkeletonCard(height: 72)]),
+                ),
+              ],
               error: (error, _) => [Text(ApiException.from(error).message)],
             ),
           ],

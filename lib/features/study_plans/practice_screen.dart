@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
+import '../../core/widgets/skeleton.dart';
 import 'actions.dart';
 import 'file_picking.dart';
 import 'models.dart';
@@ -29,7 +30,9 @@ class PracticeScreen extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(),
         body: Center(
-          child: questions.hasError ? Text(ApiException.from(questions.error!).message) : const CircularProgressIndicator(),
+          child: questions.hasError
+              ? Text(ApiException.from(questions.error!).message)
+              : const SkeletonCards(count: 1, height: 260),
         ),
       );
     }

@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
+import '../../core/widgets/skeleton.dart';
 import '../calendar/widgets.dart';
 import '../service_tier/limit_dialog.dart';
 import 'models.dart';
@@ -30,7 +31,7 @@ class PlanFormScreen extends ConsumerWidget {
 
     return ref.watch(studyPlanProvider(id)).when(
       data: (details) => _PlanForm(plan: details.plan),
-      loading: () => Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator())),
+      loading: () => Scaffold(appBar: AppBar(), body: const SkeletonForm(fields: 6)),
       error: (error, _) => Scaffold(
         appBar: AppBar(),
         body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(ApiException.from(error).message))),
@@ -157,7 +158,7 @@ class _PlanFormState extends ConsumerState<_PlanForm> with AsyncActionState<_Pla
         if (_editing) {
           context.pop();
         } else {
-          context.pushReplacement('/study/${plan.id}');
+          context.pushReplacement('/study/${plan.id}', extra: plan);
         }
       } catch (e) {
         if (showServiceTierLimit(navigator, e)) return;

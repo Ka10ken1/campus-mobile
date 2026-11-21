@@ -126,6 +126,23 @@ class StudentSummary {
       );
 }
 
+/// What a list already knows about a student, shown while their full profile loads.
+class ProfilePreview {
+  const ProfilePreview({required this.displayName, this.avatarUrl, this.headline, this.universityName});
+
+  final String displayName;
+  final String? avatarUrl;
+  final String? headline;
+  final String? universityName;
+
+  factory ProfilePreview.fromSummary(StudentSummary student) => ProfilePreview(
+        displayName: student.displayName,
+        avatarUrl: student.avatarUrl,
+        headline: '${student.degreeLevel.label} · ${student.fieldOfStudy.name}',
+        universityName: student.university.name,
+      );
+}
+
 /// Another student's public profile from GET /users/{id}.
 class StudentProfile {
   const StudentProfile({
@@ -175,5 +192,66 @@ class StudentProfile {
         connection: json['connection'] == null
             ? null
             : ProfileConnection.fromJson(json['connection'] as Map<String, dynamic>),
+      );
+}
+
+/// One university on the Discover map and how many students there match the current filters.
+class MapUniversity {
+  const MapUniversity({
+    required this.id,
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+    required this.studentCount,
+    required this.isInScope,
+    this.distanceMeters,
+  });
+
+  final String id;
+  final String name;
+  final double latitude;
+  final double longitude;
+  final double? distanceMeters;
+  final int studentCount;
+
+  /// False when the user's tier doesn't cover this university, so only its count can be shown.
+  final bool isInScope;
+
+  University get university => University(id: id, name: name);
+
+  factory MapUniversity.fromJson(Map<String, dynamic> json) => MapUniversity(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        latitude: (json['latitude'] as num).toDouble(),
+        longitude: (json['longitude'] as num).toDouble(),
+        distanceMeters: (json['distanceMeters'] as num?)?.toDouble(),
+        studentCount: json['studentCount'] as int,
+        isInScope: json['isInScope'] as bool,
+      );
+}
+
+/// GET /users/map: universities with matching students, centred on the user's own.
+class DiscoveryMap {
+  const DiscoveryMap({
+    required this.nearbyRadiusMeters,
+    required this.allUniversities,
+    required this.universities,
+    this.homeUniversityId,
+  });
+
+  final String? homeUniversityId;
+  final double nearbyRadiusMeters;
+  final bool allUniversities;
+  final List<MapUniversity> universities;
+
+  MapUniversity? get home => universities.where((x) => x.id == homeUniversityId).firstOrNull;
+
+  factory DiscoveryMap.fromJson(Map<String, dynamic> json) => DiscoveryMap(
+        homeUniversityId: json['homeUniversityId'] as String?,
+        nearbyRadiusMeters: (json['nearbyRadiusMeters'] as num).toDouble(),
+        allUniversities: json['allUniversities'] as bool,
+        universities: (json['universities'] as List<dynamic>)
+            .map((e) => MapUniversity.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/skeleton.dart';
 import 'calendar_providers.dart';
 import 'models.dart';
 import 'widgets.dart';
@@ -29,8 +30,9 @@ class ConversationSessionsScreen extends ConsumerWidget {
         icon: const Icon(Icons.add_rounded),
         label: const Text('Plan a session', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
-      body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+      body: AsyncSwitcher(
+        value: async,
+        loading: () => const SkeletonCards(count: 3, height: 96),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
@@ -85,7 +87,7 @@ class ConversationSessionsScreen extends ConsumerWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, index) => SessionCard(
                     session: sessions[index],
-                    onTap: () => context.push('/plan/session/${sessions[index].id}'),
+                    onTap: () => context.push('/plan/session/${sessions[index].id}', extra: sessions[index]),
                   ),
                 ),
         ),

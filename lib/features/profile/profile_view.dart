@@ -18,14 +18,11 @@ class ProfileView extends StatelessWidget {
     this.bio,
     this.enrollment,
     this.action,
-    this.emptyAboutHint,
     this.sharedInterests = const {},
     this.myCanTeach = const {},
     this.myWantsToLearn = const {},
     this.sameUniversity = false,
     this.sameField = false,
-    this.showHeader = true,
-    this.showAboutLabel = true,
   });
 
   final String displayName;
@@ -38,9 +35,6 @@ class ProfileView extends StatelessWidget {
   final Enrollment? enrollment;
   final Widget? action;
 
-  /// Shown instead of the bio and interests when both are empty.
-  final String? emptyAboutHint;
-
   /// Lowercased interests the viewer also has; they get highlighted.
   final Set<String> sharedInterests;
 
@@ -51,12 +45,6 @@ class ProfileView extends StatelessWidget {
   /// The viewer studies at the same university or in the same field; part of the "in common" card.
   final bool sameUniversity;
   final bool sameField;
-
-  /// Off when the screen draws its own header, like the hero on my own profile.
-  final bool showHeader;
-
-  /// Off when the screen draws its own heading above the about section.
-  final bool showAboutLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -76,49 +64,47 @@ class ProfileView extends StatelessWidget {
       for (final skill in wantsToLearn)
         if (myCanTeach.contains(skill.toLowerCase())) skill,
     ];
-    final hasSkills = canTeach.isNotEmpty || wantsToLearn.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showHeader)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: theme.scaffoldBackgroundColor, shape: BoxShape.circle),
-                child: UserAvatar(name: displayName, url: avatarUrl, radius: 44),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: theme.scaffoldBackgroundColor, shape: BoxShape.circle),
+              child: UserAvatar(name: displayName, url: avatarUrl, radius: 44),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(displayName, style: theme.textTheme.headlineSmall?.copyWith(fontSize: 28)),
+                ),
+                if (isStudent) ...[
+                  const SizedBox(width: 7),
+                  const VerifiedBadge(size: 22),
+                ],
+              ],
+            ),
+            if (enrollment != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                '${enrollment.degreeLevel.label} · ${enrollment.fieldOfStudy.name}',
+                style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Row(
                 children: [
-                  Flexible(
-                    child: Text(displayName, style: theme.textTheme.headlineSmall?.copyWith(fontSize: 28)),
-                  ),
-                  if (isStudent) ...[
-                    const SizedBox(width: 7),
-                    const VerifiedBadge(size: 22),
-                  ],
+                  Icon(Icons.account_balance_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(enrollment.university.name, style: muted)),
                 ],
               ),
-              if (enrollment != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  '${enrollment.degreeLevel.label} · ${enrollment.fieldOfStudy.name}',
-                  style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(Icons.account_balance_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(enrollment.university.name, style: muted)),
-                  ],
-                ),
-              ],
             ],
-          ),
+          ],
+        ),
         if (action != null) ...[
           const SizedBox(height: 18),
           action!,
@@ -134,11 +120,9 @@ class ProfileView extends StatelessWidget {
           ),
         ],
         if (hasAbout) ...[
-          SizedBox(height: showHeader ? 22 : 0),
-          if (showAboutLabel) ...[
-            SectionLabel(showHeader ? 'About' : 'About me'),
-            const SizedBox(height: 8),
-          ],
+          const SizedBox(height: 22),
+          const SectionLabel('About'),
+          const SizedBox(height: 8),
           if (bio != null) ...[
             Text(bio!, style: theme.textTheme.bodyLarge?.copyWith(height: 1.5)),
           ],
@@ -153,9 +137,6 @@ class ProfileView extends StatelessWidget {
               ],
             ),
           ],
-        ] else if (emptyAboutHint != null && !hasSkills) ...[
-          const SizedBox(height: 20),
-          Text(emptyAboutHint!, style: muted),
         ],
         if (canTeach.isNotEmpty) ...[
           const SizedBox(height: 22),

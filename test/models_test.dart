@@ -30,6 +30,38 @@ void main() {
     expect(user.currentEnrollment!.expectedGraduationYear, isNull);
   });
 
+  test('UserInfo survives a round trip through toJson, as the session cache stores it', () {
+    final original = UserInfo.fromJson({
+      'id': '1',
+      'displayName': 'Ana',
+      'email': 'ana@example.com',
+      'emailVerified': true,
+      'avatarUrl': 'https://cdn.example.com/a.jpg',
+      'bio': 'Hi',
+      'interests': ['Chess'],
+      'canTeach': ['Python'],
+      'wantsToLearn': ['Go'],
+      'privacy': {'profileVisibility': 'SameUniversity', 'messagePermission': 'Nobody'},
+      'isStudent': true,
+      'currentEnrollment': {
+        'id': 'e1',
+        'university': {'id': 'u1', 'name': 'Tbilisi State University'},
+        'fieldOfStudy': {'id': 'f1', 'name': 'Computer Science'},
+        'degreeLevel': 'Master',
+        'startYear': 2024,
+        'expectedGraduationYear': 2026,
+        'endedAt': null,
+      },
+    });
+
+    final copy = UserInfo.fromJson(original.toJson());
+
+    expect(copy.toJson(), original.toJson());
+    expect(copy.privacy.profileVisibility, Audience.sameUniversity);
+    expect(copy.currentEnrollment!.university, original.currentEnrollment!.university);
+    expect(copy.currentEnrollment!.degreeLevel, DegreeLevel.master);
+  });
+
   test('UserInfo parses a user who has not enrolled yet', () {
     final user = UserInfo.fromJson({
       'id': '1',

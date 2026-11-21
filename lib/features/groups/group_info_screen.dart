@@ -6,10 +6,12 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/skeleton.dart';
 import '../auth/session_controller.dart';
 import '../chat/chat_providers.dart';
 import '../chat/models.dart' show pdfContentType;
 import '../chat/time_format.dart';
+import '../discover/models.dart' show ProfilePreview;
 import '../files/content_types.dart';
 import '../files/files_repository.dart';
 import 'groups_providers.dart';
@@ -275,8 +277,9 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
             ),
         ],
       ),
-      body: group.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+      body: AsyncSwitcher(
+        value: group,
+        loading: () => const SkeletonList(count: 6, padding: EdgeInsets.only(top: 16)),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -394,7 +397,10 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                         subtitle: member.isDeactivated ? const Text('Deactivated') : null,
                         onTap: member.userId == myId || member.isDeactivated
                             ? null
-                            : () => context.push('/discover/${member.userId}'),
+                            : () => context.push(
+                                  '/discover/${member.userId}',
+                                  extra: ProfilePreview(displayName: member.displayName, avatarUrl: member.avatarUrl),
+                                ),
                         trailing: member.isOwner
                             ? InfoChip(
                                 label: 'Owner',

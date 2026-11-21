@@ -115,7 +115,7 @@ class _InvitationRowState extends ConsumerState<_InvitationRow> {
         Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => context.push('/plan/session/${session.id}'),
+            onTap: () => context.push('/plan/session/${session.id}', extra: session),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
               child: Column(

@@ -10,6 +10,7 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import '../chat/time_format.dart';
 import 'calendar_providers.dart';
 import 'date_format.dart';
@@ -684,7 +685,7 @@ class _Agenda extends ConsumerWidget {
     }
 
     if (async.isLoading && !async.hasValue) {
-      return const Center(child: CircularProgressIndicator());
+      return const SkeletonCards(count: 5, height: 76);
     }
 
     if (async.hasError && !async.hasValue) {
@@ -797,7 +798,7 @@ class _WeekAgendaState extends ConsumerState<_WeekAgenda> {
     }
 
     if (async.isLoading && !async.hasValue) {
-      return const Center(child: CircularProgressIndicator());
+      return const SkeletonCards(count: 5, height: 76);
     }
 
     if (async.hasError && !async.hasValue) {

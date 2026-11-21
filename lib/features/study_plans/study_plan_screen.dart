@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import 'actions.dart';
 import 'log_study_sheet.dart';
 import 'models.dart';
@@ -14,15 +15,19 @@ import 'topic_sheet.dart';
 import 'widgets.dart';
 
 class StudyPlanScreen extends ConsumerWidget {
-  const StudyPlanScreen({super.key, required this.planId});
+  const StudyPlanScreen({super.key, required this.planId, this.preview});
 
   final String planId;
 
+  /// The plan as the list showed it, so its header appears while the details load.
+  final StudyPlan? preview;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(studyPlanProvider(planId)).when(
+    return AsyncSwitcher(
+      value: ref.watch(studyPlanProvider(planId)),
       data: (details) => _PlanView(details: details),
-      loading: () => Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator())),
+      loading: () => _PlanLoading(preview: preview),
       error: (error, _) => Scaffold(
         appBar: AppBar(),
         body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(ApiException.from(error).message))),
@@ -95,14 +100,6 @@ class _PlanViewState extends ConsumerState<_PlanView> {
     final plan = _plan;
     final repository = ref.read(studyPlansRepositoryProvider);
     final topics = _reordered ?? widget.details.topics;
-    final reminder = plan.reminderTime;
-
-    final subtitle = [
-      formatWeekdays(plan.studyWeekdays),
-      '${formatMinutes(plan.minutesPerDay)} a day',
-      if (reminder != null) 'reminder ${reminder.$1.toString().padLeft(2, '0')}:${reminder.$2.toString().padLeft(2, '0')}',
-    ].join(' · ');
-
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -139,30 +136,7 @@ class _PlanViewState extends ConsumerState<_PlanView> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           children: [
-            Align(alignment: Alignment.centerLeft, child: KindChip(plan)),
-            const SizedBox(height: 6),
-            Text(plan.title, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 4),
-            Text(subtitle, style: TextStyle(color: scheme.onSurfaceVariant)),
-            if (plan.notes case final notes?) ...[
-              const SizedBox(height: 10),
-              Text(notes),
-            ],
-            const SizedBox(height: 16),
-            if (plan.isLocked)
-              const _Banner(
-                icon: Icons.lock_outline,
-                text: 'This plan is read-only: you have more active plans than your tier includes. '
-                    'Archive or complete another plan to unlock it. You can still practice its questions.',
-              )
-            else if (!plan.isActive)
-              _Banner(
-                icon: Icons.inventory_2_outlined,
-                text: plan.completedAt != null ? 'You completed this plan. Restore it to keep working on it.' : 'This plan is archived. Restore it to keep working on it.',
-              ),
-            if (plan.isLocked || !plan.isActive) const SizedBox(height: 16),
-            _Stats(plan: plan),
-            const SizedBox(height: 16),
+            _PlanHeader(plan: plan),
             if (plan.isEditable) ...[
               _TodayCard(details: widget.details),
               const SizedBox(height: 24),
@@ -403,6 +377,109 @@ class _TopicRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PlanHeader extends StatelessWidget {
+  const _PlanHeader({required this.plan});
+
+  final StudyPlan plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final reminder = plan.reminderTime;
+
+    final subtitle = [
+      formatWeekdays(plan.studyWeekdays),
+      '${formatMinutes(plan.minutesPerDay)} a day',
+      if (reminder != null) 'reminder ${reminder.$1.toString().padLeft(2, '0')}:${reminder.$2.toString().padLeft(2, '0')}',
+    ].join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(alignment: Alignment.centerLeft, child: KindChip(plan)),
+        const SizedBox(height: 6),
+        Text(plan.title, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 4),
+        Text(subtitle, style: TextStyle(color: scheme.onSurfaceVariant)),
+        if (plan.notes case final notes?) ...[
+          const SizedBox(height: 10),
+          Text(notes),
+        ],
+        const SizedBox(height: 16),
+        if (plan.isLocked)
+          const _Banner(
+            icon: Icons.lock_outline,
+            text: 'This plan is read-only: you have more active plans than your tier includes. '
+                'Archive or complete another plan to unlock it. You can still practice its questions.',
+          )
+        else if (!plan.isActive)
+          _Banner(
+            icon: Icons.inventory_2_outlined,
+            text: plan.completedAt != null ? 'You completed this plan. Restore it to keep working on it.' : 'This plan is archived. Restore it to keep working on it.',
+          ),
+        if (plan.isLocked || !plan.isActive) const SizedBox(height: 16),
+        _Stats(plan: plan),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+/// The header from [preview] when the list passed one, with placeholders for today and the topics.
+class _PlanLoading extends StatelessWidget {
+  const _PlanLoading({required this.preview});
+
+  final StudyPlan? preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = this.preview;
+
+    return Scaffold(
+      appBar: AppBar(),
+      body: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          if (preview != null)
+            _PlanHeader(plan: preview)
+          else
+            const Skeleton(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 72, height: 26, radius: 13),
+                  SizedBox(height: 10),
+                  SkeletonLine(widthFactor: 0.7, height: 24),
+                  SizedBox(height: 10),
+                  SkeletonLine(widthFactor: 0.55),
+                  SizedBox(height: 20),
+                  SkeletonCard(height: 84),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          const Skeleton(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SkeletonCard(height: 132),
+                SizedBox(height: 12),
+                SkeletonLine(widthFactor: 0.3, height: 16),
+                SizedBox(height: 14),
+                SkeletonCard(height: 68),
+                SkeletonCard(height: 68),
+                SkeletonCard(height: 68),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

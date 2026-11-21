@@ -13,21 +13,24 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import '../auth/session_controller.dart';
 import '../calendar/sessions_banner.dart';
+import '../discover/models.dart' show ProfilePreview;
 import '../files/content_types.dart';
 import '../files/files_repository.dart';
 import '../groups/groups_providers.dart';
 import '../groups/models.dart';
+import '../service_tier/limit_dialog.dart';
+import '../service_tier/service_tier_providers.dart';
 import 'chat_providers.dart';
+import 'chat_repository.dart';
 import 'connection_banner.dart';
 import 'icebreaker.dart';
 import 'models.dart';
 import 'reaction_icons.dart';
 import 'report_sheet.dart';
 import 'time_format.dart';
-import '../service_tier/limit_dialog.dart';
-import '../service_tier/service_tier_providers.dart';
 
 const _photoMaxSide = 2048.0;
 const _photoQuality = 85;
@@ -55,6 +58,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scroll = ScrollController();
   final _subscriptions = <StreamSubscription<Object?>>[];
   late final OpenConversation _openConversation;
+  late final Map<String, List<ChatMessage>> _messageCache;
   Timer? _markReadDebounce;
 
   // Newest first, matching the reversed list.
@@ -62,6 +66,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   var _hasMore = true;
   var _loading = false;
   var _loadedOnce = false;
+  // Shown from the cache until the first page arrives, which then replaces it.
+  var _fromCache = false;
   var _olderFailed = false;
   var _nextLocalId = 0;
   String? _error;
@@ -95,6 +101,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ..add(realtime.reads.listen(_onRead))
       ..add(realtime.resynced.listen((_) => _loadNewest()));
 
+    _messageCache = ref.read(chatMessageCacheProvider);
+    final cached = _messageCache[widget.conversationId];
+
+    if (cached != null) {
+      _messages = cached;
+      _fromCache = true;
+    }
+
     _scroll.addListener(_onScroll);
     _loadNewest();
   }
@@ -105,6 +119,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       subscription.cancel();
     }
     _markReadDebounce?.cancel();
+    _messageCache[widget.conversationId] =
+        _messages.where((m) => m.status == MessageStatus.sent).take(ChatRepository.pageSize).toList();
     final openConversation = _openConversation;
     final conversationId = widget.conversationId;
     Future.microtask(() => openConversation.close(conversationId));
@@ -148,9 +164,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (!mounted) return;
 
       setState(() {
-        _messages = _merge(page.items, _messages);
-        // Only trust hasMore on first load; afterwards older pages are already loaded or loading.
-        if (_messages.length == page.items.length) _hasMore = page.hasMore;
+        if (_fromCache) {
+          // The cached copy may be stale, so the fresh page replaces it; only unsent local messages stay.
+          _messages = _merge(page.items, _messages.where((m) => m.status != MessageStatus.sent).toList());
+          _hasMore = page.hasMore;
+          _fromCache = false;
+        } else {
+          _messages = _merge(page.items, _messages);
+          // Only trust hasMore on first load; afterwards older pages are already loaded or loading.
+          if (_messages.length == page.items.length) _hasMore = page.hasMore;
+        }
+
         _loadedOnce = true;
         _error = null;
       });
@@ -162,7 +186,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _loadOlder() async {
-    if (_loading || !_hasMore || !_messages.any((m) => m.status == MessageStatus.sent)) return;
+    if (_loading || _fromCache || !_hasMore || !_messages.any((m) => m.status == MessageStatus.sent)) return;
 
     setState(() {
       _loading = true;
@@ -633,7 +657,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final conversationAsync = ref.watch(_conversationProvider(widget.conversationId));
-    final conversation = conversationAsync.value;
+    // Until the full conversation arrives, the chats list's copy fills in the header.
+    final conversation = conversationAsync.value ??
+        ref.watch(conversationsProvider.select(
+          (conversations) => conversations.value?.where((c) => c.id == widget.conversationId).firstOrNull,
+        ));
     final myId = ref.watch(sessionProvider).value?.id;
     final otherUser = conversation?.otherUser;
     final isGroup = conversation?.isGroup ?? false;
@@ -702,7 +730,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 : otherUser == null
                     ? null
                     : InkWell(
-                        onTap: otherUser.isDeactivated ? null : () => context.push('/discover/${otherUser.id}'),
+                        onTap: otherUser.isDeactivated
+                            ? null
+                            : () => context.push(
+                                  '/discover/${otherUser.id}',
+                                  extra: ProfilePreview(displayName: otherUser.displayName, avatarUrl: otherUser.avatarUrl),
+                                ),
                         child: Row(
                           children: [
                             UserAvatar(name: otherUser.displayName, url: otherUser.avatarUrl, radius: 21),
@@ -816,7 +849,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     if (_messages.isEmpty) {
-      if (!_loadedOnce || conversation == null) return const Center(child: CircularProgressIndicator());
+      if (!_loadedOnce || conversation == null) return const _MessagesSkeleton();
 
       final otherUser = conversation.otherUser;
 
@@ -1625,6 +1658,37 @@ class _EmptyGroup extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Bubbles on both sides, anchored to the bottom like the real list.
+class _MessagesSkeleton extends StatelessWidget {
+  const _MessagesSkeleton();
+
+  static const _bubbles = [(false, 0.55, 40.0), (true, 0.4, 40.0), (true, 0.62, 58.0), (false, 0.35, 40.0), (false, 0.6, 58.0), (true, 0.45, 40.0)];
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeleton(
+      child: ListView(
+        reverse: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        children: [
+          for (final (mine, widthFactor, height) in _bubbles)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Align(
+                alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: widthFactor,
+                  child: SkeletonBox(height: height, radius: 18),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/skeleton.dart';
 import '../auth/session_controller.dart';
 import '../connections/connections_providers.dart';
 import 'chat_providers.dart';
@@ -92,8 +93,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               ),
             ),
             Expanded(
-              child: conversations.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+              child: AsyncSwitcher(
+                value: conversations,
+                loading: () => const SkeletonList(avatarSize: 56, padding: EdgeInsets.fromLTRB(8, 4, 8, 24)),
                 error: (e, _) => Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),

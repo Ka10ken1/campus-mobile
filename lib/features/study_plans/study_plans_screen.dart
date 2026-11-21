@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/skeleton.dart';
 import '../service_tier/models.dart';
 import '../service_tier/service_tier_providers.dart';
 import 'models.dart';
@@ -58,7 +59,14 @@ class _StudyPlansScreenState extends ConsumerState<StudyPlansScreen> {
                         for (final plan in items) ...[_PlanCard(plan: plan), const SizedBox(height: 14)],
                         if (_status == StudyPlanStatus.active) const _TierNote(),
                       ],
-                loading: () => [const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))],
+                loading: () => [
+                  const Skeleton(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [SkeletonCard(height: 150), SizedBox(height: 2), SkeletonCard(height: 150), SizedBox(height: 2), SkeletonCard(height: 150)],
+                    ),
+                  ),
+                ],
                 error: (error, _) => [
                   Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(ApiException.from(error).message))),
                 ],
@@ -96,7 +104,7 @@ class _PlanCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: scheme.outlineVariant)),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        onTap: () => context.push('/study/${plan.id}'),
+        onTap: () => context.push('/study/${plan.id}', extra: plan),
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
