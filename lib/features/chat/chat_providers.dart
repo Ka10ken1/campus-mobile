@@ -49,6 +49,14 @@ final unreadChatsProvider = Provider<int>(
   (ref) => ref.watch(conversationsProvider).value?.where((x) => x.unreadCount > 0).length ?? 0,
 );
 
+/// The newest page of each chat opened this session, so reopening one shows it at once while it refreshes.
+/// Starts empty for every signed-in user.
+final chatMessageCacheProvider = Provider<Map<String, List<ChatMessage>>>((ref) {
+  ref.watch(sessionProvider.select((session) => session.value?.id));
+
+  return {};
+});
+
 final blockedUsersProvider = FutureProvider.autoDispose<List<BlockedUser>>(
   (ref) => ref.watch(chatRepositoryProvider).getBlockedUsers(),
 );

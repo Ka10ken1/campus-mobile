@@ -19,6 +19,16 @@ class DiscoverRepository {
     return PagedResult.fromJson(response.data!, StudentSummary.fromJson);
   }
 
+  /// The map shows every university, so a university filter doesn't apply to it.
+  Future<DiscoveryMap> getMap(DiscoverFilters filters) async {
+    final response = await _client.dio.get<Map<String, dynamic>>(
+      '/users/map',
+      queryParameters: filters.copyWith(university: () => null).toQuery(),
+    );
+
+    return DiscoveryMap.fromJson(response.data!);
+  }
+
   Future<StudentProfile> getProfile(String id) async {
     final response = await _client.dio.get<Map<String, dynamic>>('/users/$id');
 

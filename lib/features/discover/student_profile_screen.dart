@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import '../chat/chat_providers.dart';
 import '../chat/report_sheet.dart';
 import '../auth/session_controller.dart';
@@ -17,9 +18,12 @@ import 'models.dart';
 import '../service_tier/limit_dialog.dart';
 
 class StudentProfileScreen extends ConsumerStatefulWidget {
-  const StudentProfileScreen({super.key, required this.id});
+  const StudentProfileScreen({super.key, required this.id, this.preview});
 
   final String id;
+
+  /// What the previous screen already knew, shown while the full profile loads.
+  final ProfilePreview? preview;
 
   @override
   ConsumerState<StudentProfileScreen> createState() => _StudentProfileScreenState();
@@ -311,10 +315,30 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
     final coverHeight = MediaQuery.paddingOf(context).top + 110;
 
     return Scaffold(
-      body: profile.when(
+      body: AsyncSwitcher(
+        value: profile,
         loading: () => Stack(
           children: [
-            const Center(child: CircularProgressIndicator()),
+            ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              children: [
+                Stack(
+                  children: [
+                    Positioned(top: 0, left: 0, right: 0, height: coverHeight, child: const _Cover()),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(20, coverHeight - 44, 20, 32),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480),
+                          child: _ProfileLoading(preview: widget.preview),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
             Positioned(top: 0, left: 0, right: 0, child: _topBar(null)),
           ],
         ),
@@ -347,7 +371,9 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
         ),
         data: (student) {
           final enrollment = student.currentEnrollment;
-          final mine = me?.currentEnrollment;
+          // Opened from my own profile's "View as others": nothing to act on or have in common.
+          final isSelf = student.id == me?.id;
+          final mine = isSelf ? null : me?.currentEnrollment;
 
           return RefreshIndicator(
             onRefresh: () => ref.refresh(studentProfileProvider(id).future),
@@ -371,18 +397,22 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                             interests: student.interests,
                             canTeach: student.canTeach,
                             wantsToLearn: student.wantsToLearn,
-                            myCanTeach: {for (final skill in me?.canTeach ?? <String>[]) skill.toLowerCase()},
-                            myWantsToLearn: {for (final skill in me?.wantsToLearn ?? <String>[]) skill.toLowerCase()},
+                            myCanTeach: isSelf ? const {} : {for (final skill in me?.canTeach ?? <String>[]) skill.toLowerCase()},
+                            myWantsToLearn: isSelf ? const {} : {for (final skill in me?.wantsToLearn ?? <String>[]) skill.toLowerCase()},
                             enrollment: enrollment,
-                            sharedInterests: myInterests,
+                            sharedInterests: isSelf ? const {} : myInterests,
                             sameUniversity: enrollment != null && enrollment.university == mine?.university,
                             sameField: enrollment != null && enrollment.fieldOfStudy == mine?.fieldOfStudy,
-                            action: student.isBlocked ? _blockedNotice(student) : _actions(student),
+                            action: isSelf
+                                ? const _SelfViewNotice()
+                                : student.isBlocked
+                                    ? _blockedNotice(student)
+                                    : _actions(student),
                           ),
                         ),
                       ),
                     ),
-                    Positioned(top: 0, left: 0, right: 0, child: _topBar(student)),
+                    Positioned(top: 0, left: 0, right: 0, child: _topBar(isSelf ? null : student)),
                   ],
                 ),
               ],
@@ -390,6 +420,122 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _SelfViewNotice extends StatelessWidget {
+  const _SelfViewNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          Icon(Icons.visibility_outlined, size: 20, color: scheme.onPrimaryContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'This is how other students see your profile.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The profile's header from [preview] when there is one, with placeholders for everything still loading.
+class _ProfileLoading extends StatelessWidget {
+  const _ProfileLoading({required this.preview});
+
+  final ProfilePreview? preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final preview = this.preview;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: theme.scaffoldBackgroundColor, shape: BoxShape.circle),
+          child: preview == null
+              ? const Skeleton(child: SkeletonCircle(size: 88))
+              : UserAvatar(name: preview.displayName, url: preview.avatarUrl, radius: 44),
+        ),
+        const SizedBox(height: 10),
+        if (preview == null)
+          const Skeleton(child: SkeletonLine(widthFactor: 0.6, height: 26))
+        else
+          Text(preview.displayName, style: theme.textTheme.headlineSmall?.copyWith(fontSize: 28)),
+        const SizedBox(height: 8),
+        if (preview?.headline case final headline?) ...[
+          Text(headline, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
+          if (preview?.universityName case final university?) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(Icons.account_balance_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    university,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ] else
+          const Skeleton(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonLine(widthFactor: 0.7, height: 14),
+                SizedBox(height: 8),
+                SkeletonLine(widthFactor: 0.5),
+              ],
+            ),
+          ),
+        const SizedBox(height: 18),
+        const Skeleton(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(height: 48, radius: 24),
+              SizedBox(height: 26),
+              SkeletonLine(widthFactor: 0.25, height: 14),
+              SizedBox(height: 12),
+              SkeletonLine(),
+              SizedBox(height: 8),
+              SkeletonLine(widthFactor: 0.85),
+              SizedBox(height: 8),
+              SkeletonLine(widthFactor: 0.6),
+              SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SkeletonBox(width: 80, height: 32, radius: 16),
+                  SkeletonBox(width: 110, height: 32, radius: 16),
+                  SkeletonBox(width: 64, height: 32, radius: 16),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

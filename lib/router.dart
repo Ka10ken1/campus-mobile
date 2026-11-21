@@ -6,6 +6,7 @@ import 'features/auth/login_screen.dart';
 import 'features/auth/session_controller.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/calendar/conversation_sessions_screen.dart';
+import 'features/calendar/models.dart' show StudySession;
 import 'features/calendar/plan_screen.dart';
 import 'features/calendar/session_detail_screen.dart';
 import 'features/calendar/session_form_screen.dart';
@@ -14,6 +15,7 @@ import 'features/chat/chat_screen.dart';
 import 'features/chat/chats_screen.dart';
 import 'features/connections/connections_screen.dart';
 import 'features/discover/discover_screen.dart';
+import 'features/discover/models.dart' show ProfilePreview;
 import 'features/discover/student_profile_screen.dart';
 import 'features/groups/add_members_screen.dart';
 import 'features/groups/create_group_screen.dart';
@@ -21,8 +23,10 @@ import 'features/groups/group_info_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/profile/edit_profile_screen.dart';
+import 'features/profile/leave_account_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/settings_screen.dart';
+import 'features/study_plans/models.dart' show StudyPlan;
 import 'features/study_plans/plan_form_screen.dart';
 import 'features/study_plans/practice_screen.dart';
 import 'features/study_plans/question_form_screen.dart';
@@ -79,7 +83,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (_, state) => StudentProfileScreen(id: state.pathParameters['id']!),
+                    builder: (_, state) => StudentProfileScreen(
+                      id: state.pathParameters['id']!,
+                      preview: switch (state.extra) { final ProfilePreview preview => preview, _ => null },
+                    ),
                   ),
                 ],
               ),
@@ -140,7 +147,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'session/:id',
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (_, state) => SessionDetailScreen(sessionId: state.pathParameters['id']!),
+                    builder: (_, state) => SessionDetailScreen(
+                      sessionId: state.pathParameters['id']!,
+                      preview: switch (state.extra) { final StudySession session => session, _ => null },
+                    ),
                     routes: [
                       GoRoute(
                         path: 'edit',
@@ -167,7 +177,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (_, state) => StudyPlanScreen(planId: state.pathParameters['id']!),
+                    builder: (_, state) => StudyPlanScreen(
+                      planId: state.pathParameters['id']!,
+                      preview: switch (state.extra) { final StudyPlan plan => plan, _ => null },
+                    ),
                     routes: [
                       GoRoute(
                         path: 'edit',
@@ -240,6 +253,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                         path: 'blocked',
                         parentNavigatorKey: _rootNavigatorKey,
                         builder: (_, _) => const BlockedUsersScreen(),
+                      ),
+                      GoRoute(
+                        path: 'account',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, _) => const LeaveAccountScreen(),
                       ),
                     ],
                   ),

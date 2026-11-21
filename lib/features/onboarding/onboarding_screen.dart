@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/skeleton.dart';
 import '../auth/session_controller.dart';
 import 'email_forms.dart';
 import 'enrollment_form.dart';
@@ -36,7 +37,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
       body: SafeArea(
         child: emails.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const SkeletonForm(fields: 3),
           error: (e, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),

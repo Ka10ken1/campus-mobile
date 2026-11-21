@@ -81,8 +81,15 @@ class ApiClient {
     }
   }
 
-  void _onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    final token = _tokens.accessToken;
+  Future<void> _onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+    var token = _tokens.accessToken;
+
+    // On a cached start the first screens load while the session is still refreshing.
+    if (token == null && _refreshing != null && options.extra[_skipAuth] != true) {
+      try {
+        token = (await _refreshing)?.accessToken;
+      } catch (_) {}
+    }
 
     if (token != null && options.extra[_skipAuth] != true) {
       options.headers['Authorization'] = 'Bearer $token';

@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
+import '../../core/widgets/skeleton.dart';
 import '../chat/time_format.dart';
 import '../groups/connection_picker.dart';
 import 'calendar_providers.dart';
@@ -51,10 +52,7 @@ class SessionFormScreen extends ConsumerWidget {
 
     return async.when(
       data: (session) => _SessionForm(conversationId: session.conversationId, session: session),
-      loading: () => Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => Scaffold(appBar: AppBar(), body: const SkeletonForm(fields: 5)),
       error: (error, _) => Scaffold(
         appBar: AppBar(),
         body: Center(

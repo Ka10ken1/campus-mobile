@@ -6,12 +6,14 @@ import '../../core/api_exception.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import '../chat/chat_providers.dart';
 import '../chat/chat_repository.dart';
 import '../chat/time_format.dart';
+import '../discover/models.dart' show ProfilePreview;
+import '../service_tier/limit_dialog.dart';
 import 'connections_providers.dart';
 import 'models.dart';
-import '../service_tier/limit_dialog.dart';
 
 class ConnectionsButton extends ConsumerWidget {
   const ConnectionsButton({super.key});
@@ -197,7 +199,10 @@ class _ConnectedTab extends ConsumerWidget {
             leading: UserAvatar(name: connection.displayName, url: connection.avatarUrl, radius: 26),
             title: Text(connection.displayName, style: Theme.of(context).textTheme.titleMedium),
             subtitle: Text('Connected ${formatChatListTime(connection.connectedAt)}'),
-            onTap: () => context.push('/discover/${connection.userId}'),
+            onTap: () => context.push(
+              '/discover/${connection.userId}',
+              extra: ProfilePreview(displayName: connection.displayName, avatarUrl: connection.avatarUrl),
+            ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -346,7 +351,10 @@ class _ReceivedCardState extends State<_ReceivedCard> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.push('/discover/${request.userId}'),
+        onTap: () => context.push(
+          '/discover/${request.userId}',
+          extra: ProfilePreview(displayName: request.displayName, avatarUrl: request.avatarUrl),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -455,7 +463,10 @@ class _SentTab extends ConsumerWidget {
             leading: UserAvatar(name: request.displayName, url: request.avatarUrl, radius: 26),
             title: Text(request.displayName, style: Theme.of(context).textTheme.titleMedium),
             subtitle: Text('Requested ${formatChatListTime(request.createdAt)}'),
-            onTap: () => context.push('/discover/${request.userId}'),
+            onTap: () => context.push(
+          '/discover/${request.userId}',
+          extra: ProfilePreview(displayName: request.displayName, avatarUrl: request.avatarUrl),
+        ),
             trailing: TextButton(onPressed: () => withdraw(request), child: const Text('Withdraw')),
           ),
         );
@@ -484,7 +495,7 @@ class _AsyncList<T> extends StatelessWidget {
     final theme = Theme.of(context);
 
     return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonList(count: 6, padding: EdgeInsets.only(top: 8)),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

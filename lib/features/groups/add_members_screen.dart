@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/skeleton.dart';
 import 'connection_picker.dart';
 import 'groups_providers.dart';
 import 'models.dart';
@@ -52,7 +53,7 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
       appBar: AppBar(title: const Text('Add people')),
       body: SafeArea(
         child: group == null
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList(count: 6, padding: EdgeInsets.only(top: 8))
             : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [

@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import '../auth/session_controller.dart';
 import '../chat/chat_providers.dart';
 import 'calendar_providers.dart';
@@ -20,20 +21,25 @@ import 'models.dart';
 import 'widgets.dart';
 
 class SessionDetailScreen extends ConsumerWidget {
-  const SessionDetailScreen({super.key, required this.sessionId});
+  const SessionDetailScreen({super.key, required this.sessionId, this.preview});
 
   final String sessionId;
+
+  /// The session as a list showed it; it's shown in full until the fresh copy arrives.
+  final StudySession? preview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(studySessionProvider(sessionId));
+    final preview = this.preview;
 
-    return async.when(
+    // With a preview the same screen just updates in place when the fresh copy arrives.
+    if (preview != null && !async.hasError) return _SessionDetail(session: async.value ?? preview);
+
+    return AsyncSwitcher(
+      value: async,
       data: (session) => _SessionDetail(session: session),
-      loading: () => Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const _SessionLoading(),
       error: (error, _) => Scaffold(
         appBar: AppBar(),
         body: Center(
@@ -403,6 +409,68 @@ class _PeopleSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SessionLoading extends StatelessWidget {
+  const _SessionLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
+    final light = onPrimary.withValues(alpha: 0.28);
+
+    return Scaffold(
+      body: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
+          HeroHeader(
+            padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 4, 8, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  icon: Icon(Icons.arrow_back_rounded, color: onPrimary),
+                  onPressed: () => context.pop(),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Skeleton(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonLine(widthFactor: 0.65, height: 26, color: light),
+                        const SizedBox(height: 14),
+                        SkeletonLine(widthFactor: 0.5, height: 14, color: light),
+                        const SizedBox(height: 8),
+                        SkeletonLine(widthFactor: 0.4, height: 14, color: light),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 32),
+            child: Skeleton(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SkeletonBox(height: 48, radius: 24),
+                  SizedBox(height: 24),
+                  SkeletonLine(widthFactor: 0.3, height: 14),
+                  SizedBox(height: 10),
+                  SkeletonCard(height: 120),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

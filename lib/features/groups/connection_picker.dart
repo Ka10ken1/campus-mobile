@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_exception.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/skeleton.dart';
 import '../connections/connections_providers.dart';
 
 class ConnectionPicker extends ConsumerWidget {
@@ -25,9 +26,8 @@ class ConnectionPicker extends ConsumerWidget {
     final connections = ref.watch(connectionsProvider);
 
     return connections.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
+      loading: () => const Skeleton(
+        child: Column(children: [SkeletonListTile(), SkeletonListTile(titleWidth: 0.4), SkeletonListTile(titleWidth: 0.62)]),
       ),
       error: (e, _) => Padding(
         padding: const EdgeInsets.all(24),

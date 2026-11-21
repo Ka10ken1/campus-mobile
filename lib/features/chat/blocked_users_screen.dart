@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_exception.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import 'chat_providers.dart';
 
 class BlockedUsersScreen extends ConsumerWidget {
@@ -40,8 +41,9 @@ class BlockedUsersScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Blocked users')),
-      body: blocked.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+      body: AsyncSwitcher(
+        value: blocked,
+        loading: () => const SkeletonList(count: 4, padding: EdgeInsets.only(top: 8)),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

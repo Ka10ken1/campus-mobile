@@ -6,8 +6,9 @@ import '../../core/api_exception.dart';
 import '../../core/async_action.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/brand.dart';
-import '../../core/widgets/picker_field.dart';
 import '../../core/widgets/error_banner.dart';
+import '../../core/widgets/picker_field.dart';
+import '../../core/widgets/skeleton.dart';
 import '../auth/session_controller.dart';
 import 'models.dart';
 import 'onboarding_providers.dart';
@@ -144,10 +145,7 @@ class _EnrollmentFormState extends ConsumerState<EnrollmentForm> with AsyncActio
               _fieldError = null;
             }),
           ),
-          loading: () => const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
-          ),
+          loading: () => const Skeleton(child: SkeletonBox(height: 56, radius: 12)),
           error: (e, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -7,6 +7,7 @@ import '../../core/async_action.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/error_banner.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/skeleton.dart';
 import '../service_tier/limit_dialog.dart';
 import 'file_picking.dart';
 import 'models.dart';
@@ -36,7 +37,7 @@ class QuestionFormScreen extends ConsumerWidget {
 
         return _QuestionForm(planId: planId, topicId: topicId, question: question);
       },
-      loading: () => Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator())),
+      loading: () => Scaffold(appBar: AppBar(), body: const SkeletonForm(fields: 5)),
       error: (error, _) => Scaffold(
         appBar: AppBar(),
         body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(ApiException.from(error).message))),

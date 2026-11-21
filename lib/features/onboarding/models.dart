@@ -22,6 +22,8 @@ class FieldOfStudy {
         name: json['name'] as String,
       );
 
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+
   // Compared by id so a refetched list still matches the dropdown's current selection.
   @override
   bool operator ==(Object other) => other is FieldOfStudy && other.id == id;
@@ -40,6 +42,8 @@ class University {
         id: json['id'] as String,
         name: json['name'] as String,
       );
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
 
   // Compared by id so a filter matches the same university from another list.
   @override
@@ -105,4 +109,14 @@ class Enrollment {
         expectedGraduationYear: json['expectedGraduationYear'] as int?,
         endedAt: json['endedAt'] == null ? null : DateTime.parse(json['endedAt'] as String),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'university': university.toJson(),
+        'fieldOfStudy': fieldOfStudy.toJson(),
+        'degreeLevel': degreeLevel.apiValue,
+        'startYear': startYear,
+        'expectedGraduationYear': expectedGraduationYear,
+        'endedAt': endedAt?.toIso8601String(),
+      };
 }

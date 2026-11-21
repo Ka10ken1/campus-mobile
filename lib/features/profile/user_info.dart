@@ -78,6 +78,21 @@ class UserInfo {
             : Enrollment.fromJson(json['currentEnrollment'] as Map<String, dynamic>),
       );
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'displayName': displayName,
+        'email': email,
+        'emailVerified': emailVerified,
+        'avatarUrl': avatarUrl,
+        'bio': bio,
+        'interests': interests,
+        'canTeach': canTeach,
+        'wantsToLearn': wantsToLearn,
+        'privacy': privacy.toJson(),
+        'isStudent': isStudent,
+        'currentEnrollment': currentEnrollment?.toJson(),
+      };
+
   UserInfo withPrivacy(PrivacySettings privacy) => UserInfo(
         id: id,
         displayName: displayName,
