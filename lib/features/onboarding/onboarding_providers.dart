@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
-import 'models.dart';
-import 'onboarding_repository.dart';
+import '../../shared/models/enrollment.dart';
+import 'data/models.dart';
+import 'data/onboarding_repository.dart';
 
 final onboardingRepositoryProvider = Provider<OnboardingRepository>(
   (ref) => OnboardingRepository(ref.watch(apiClientProvider)),

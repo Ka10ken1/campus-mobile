@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
-import '../profile/profile_repository.dart';
-import '../profile/user_info.dart';
+import '../profile/data/profile_repository.dart';
+import '../../shared/models/user.dart';
 import '../notifications/push_providers.dart';
-import 'auth_repository.dart';
-import 'google_sign_in_service.dart';
-import 'session_cache.dart';
+import 'data/auth_repository.dart';
+import 'data/google_sign_in_service.dart';
+import 'data/session_cache.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(apiClientProvider), ref.watch(tokenStorageProvider)),

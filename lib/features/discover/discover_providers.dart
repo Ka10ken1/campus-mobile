@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../chat/chat_providers.dart';
-import 'discover_repository.dart';
-import 'models.dart';
+import 'data/discover_repository.dart';
+import 'data/models.dart';
 
 final discoverRepositoryProvider = Provider<DiscoverRepository>(
   (ref) => DiscoverRepository(ref.watch(apiClientProvider)),
