@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
-import '../../router.dart';
+import '../../app/router.dart';
 import '../auth/session_controller.dart';
-import 'push_service.dart';
+import 'data/push_service.dart';
 
 final pushServiceProvider = Provider<PushService>((ref) => PushService(ref.watch(apiClientProvider)));
 

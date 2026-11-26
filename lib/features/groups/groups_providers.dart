@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../chat/chat_providers.dart';
-import 'groups_repository.dart';
-import 'models.dart';
+import 'data/groups_repository.dart';
+import 'data/models.dart';
 
 final groupsRepositoryProvider = Provider<GroupsRepository>((ref) => GroupsRepository(ref.watch(apiClientProvider)));
 

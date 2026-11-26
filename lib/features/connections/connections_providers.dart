@@ -4,8 +4,8 @@ import '../../core/providers.dart';
 import '../auth/session_controller.dart';
 import '../chat/chat_providers.dart';
 import '../discover/discover_providers.dart';
-import 'connections_repository.dart';
-import 'models.dart';
+import 'data/connections_repository.dart';
+import 'data/models.dart';
 
 final connectionsRepositoryProvider = Provider<ConnectionsRepository>(
   (ref) => ConnectionsRepository(ref.watch(apiClientProvider)),

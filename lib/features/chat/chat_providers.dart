@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../auth/session_controller.dart';
-import 'chat_realtime.dart';
-import 'chat_repository.dart';
-import 'models.dart';
+import 'data/chat_realtime.dart';
+import 'data/chat_repository.dart';
+import 'data/models.dart';
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) => ChatRepository(ref.watch(apiClientProvider)));
 
@@ -55,6 +55,15 @@ final chatMessageCacheProvider = Provider<Map<String, List<ChatMessage>>>((ref) 
   ref.watch(sessionProvider.select((session) => session.value?.id));
 
   return {};
+});
+
+/// One conversation with its details; reloads when the group changes.
+final conversationProvider = FutureProvider.autoDispose.family<Conversation, String>((ref, id) {
+  final realtime = ref.watch(chatRealtimeProvider);
+
+  invalidateWhen(ref, [realtime.groupChanged.where((changed) => changed == id)]);
+
+  return ref.watch(chatRepositoryProvider).getConversation(id);
 });
 
 final blockedUsersProvider = FutureProvider.autoDispose<List<BlockedUser>>(

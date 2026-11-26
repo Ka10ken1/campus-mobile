@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../chat/chat_providers.dart';
-import 'calendar_repository.dart';
-import 'date_format.dart';
-import 'models.dart';
+import 'data/calendar_repository.dart';
+import '../../core/utils/date_format.dart';
+import 'data/models.dart';
 
 final calendarRepositoryProvider = Provider<CalendarRepository>(
   (ref) => CalendarRepository(ref.watch(apiClientProvider)),

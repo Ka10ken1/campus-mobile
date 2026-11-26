@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../../core/providers.dart';
-import 'models.dart';
-import 'study_plans_repository.dart';
+import 'data/models.dart';
+import 'data/study_plans_repository.dart';
 
 final studyPlansRepositoryProvider = Provider<StudyPlansRepository>(
   (ref) => StudyPlansRepository(ref.watch(apiClientProvider)),
@@ -32,6 +32,13 @@ final deviceTimeZoneProvider = FutureProvider<String>((ref) async {
 
 /// Reloads plan lists and details after a change; progress shows up in both.
 void refreshStudyPlans(WidgetRef ref) {
+  ref.invalidate(studyPlansProvider);
+  ref.invalidate(studyPlanProvider);
+  ref.invalidate(topicQuestionsProvider);
+}
+
+/// [refreshStudyPlans] from a provider, e.g. after a background upload finishes.
+void refreshStudyPlansFrom(Ref ref) {
   ref.invalidate(studyPlansProvider);
   ref.invalidate(studyPlanProvider);
   ref.invalidate(topicQuestionsProvider);
