@@ -62,8 +62,9 @@ class _LeaveAccountScreenState extends ConsumerState<LeaveAccountScreen> {
   Future<void> _delete() => _leave(
         kind: _Leaving.delete,
         title: 'Delete your account?',
-        message: 'This can\'t be undone. Your profile, studies and university emails will be removed and you\'ll be '
-            'signed out on every device. Signing in again will start a brand-new account.\n\n'
+        message: 'Your account will be hidden right away and you\'ll be signed out on every device. '
+            'You have 30 days to change your mind by signing in again. After that your profile, studies, '
+            'files and messages are erased for good.\n\n'
             'If you only want a break, deactivate your account instead.',
         confirmLabel: 'Delete',
         requireText: 'DELETE',
@@ -130,9 +131,9 @@ class _LeaveAccountScreenState extends ConsumerState<LeaveAccountScreen> {
                       title: 'Leave for good',
                       subtitle: 'Delete',
                       points: const [
-                        'Your profile, studies and university emails are removed.',
-                        'This can\'t be undone.',
-                        'Signing in again starts a brand-new account.',
+                        'Your account is hidden right away.',
+                        'Sign in within 30 days to restore it.',
+                        'After 30 days everything is erased for good.',
                       ],
                       button: FilledButton(
                         onPressed: busy ? null : _delete,

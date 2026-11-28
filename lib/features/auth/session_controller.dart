@@ -109,7 +109,7 @@ class SessionController extends AsyncNotifier<UserInfo?> {
     await signOut();
   }
 
-  /// Deletes the account for good; signing in again creates a new one. The API revokes its sessions.
+  /// Deletes the account; signing in within 30 days restores it, after that it is erased. The API revokes its sessions.
   Future<void> deleteAccount() async {
     await ref.read(profileRepositoryProvider).deleteAccount();
     await signOut();

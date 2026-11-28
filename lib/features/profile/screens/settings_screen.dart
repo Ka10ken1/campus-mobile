@@ -9,6 +9,8 @@ import '../../../shared/widgets/skeleton.dart';
 import '../../auth/session_controller.dart';
 import '../../chat/chat_providers.dart';
 import '../../onboarding/onboarding_providers.dart';
+import '../../policies/data/models.dart';
+import '../../policies/widgets/open_policy.dart';
 import '../../service_tier/service_tier_providers.dart';
 import '../widgets/audience_sheet.dart';
 import '../widgets/settings_cards.dart';
@@ -223,6 +225,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                       ),
                     ],
+                    const SizedBox(height: 22),
+                    const SettingsGroupLabel('About'),
+                    SettingsGroup(
+                      children: [
+                        SettingRow(
+                          icon: Icons.lock_outline,
+                          iconBackground: AppColors.mintContainer,
+                          iconForeground: AppColors.onMintContainer,
+                          title: 'Privacy Policy',
+                          onTap: () => openPolicy(context, policyUrl(privacyPolicySlug)),
+                        ),
+                        SettingRow(
+                          icon: Icons.description_outlined,
+                          iconBackground: scheme.primaryContainer,
+                          iconForeground: scheme.onPrimaryContainer,
+                          title: 'Terms of Service',
+                          onTap: () => openPolicy(context, policyUrl(termsOfServiceSlug)),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 22),
                     const SettingsGroupLabel('Account'),
                     SettingsGroup(

@@ -6,6 +6,8 @@ import '../../../shared/utils/async_action.dart';
 import '../../../core/theme.dart';
 import '../../../shared/widgets/brand.dart';
 import '../../../shared/widgets/error_banner.dart';
+import '../../policies/data/models.dart';
+import '../../policies/widgets/open_policy.dart';
 import '../data/google_sign_in_service.dart';
 import '../session_controller.dart';
 
@@ -152,6 +154,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                     color: scheme.onSurfaceVariant,
                                   ),
                                 ),
+                                const SizedBox(height: 8),
+                                const _PolicyLinks(),
                               ],
                             ),
                           ),
@@ -165,6 +169,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PolicyLinks extends StatelessWidget {
+  const _PolicyLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final link = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+    );
+
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('By continuing you agree to our', style: muted),
+        TextButton(
+          style: link,
+          onPressed: () => openPolicy(context, policyUrl(termsOfServiceSlug)),
+          child: const Text('Terms of Service'),
+        ),
+        Text('and', style: muted),
+        TextButton(
+          style: link,
+          onPressed: () => openPolicy(context, policyUrl(privacyPolicySlug)),
+          child: const Text('Privacy Policy'),
+        ),
+      ],
     );
   }
 }

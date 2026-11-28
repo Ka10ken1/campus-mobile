@@ -1,3 +1,4 @@
+import '../../features/policies/data/models.dart';
 import 'enrollment.dart';
 
 /// Who may see a profile or send a message; the API's ProfileVisibility and MessagePermission share these values.
@@ -46,6 +47,7 @@ class UserInfo {
     this.avatarUrl,
     this.bio,
     this.currentEnrollment,
+    this.pendingPolicies = const [],
   });
 
   final String id;
@@ -60,6 +62,9 @@ class UserInfo {
   final PrivacySettings privacy;
   final bool isStudent;
   final Enrollment? currentEnrollment;
+
+  /// Current policy versions the user hasn't accepted yet; the app asks for them before anything else.
+  final List<Policy> pendingPolicies;
 
   factory UserInfo.fromJson(Map<String, dynamic> json) => UserInfo(
         id: json['id'] as String,
@@ -76,6 +81,9 @@ class UserInfo {
         currentEnrollment: json['currentEnrollment'] == null
             ? null
             : Enrollment.fromJson(json['currentEnrollment'] as Map<String, dynamic>),
+        pendingPolicies: (json['pendingPolicies'] as List<dynamic>? ?? [])
+            .map((policy) => Policy.fromJson(policy as Map<String, dynamic>))
+            .toList(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -91,6 +99,7 @@ class UserInfo {
         'privacy': privacy.toJson(),
         'isStudent': isStudent,
         'currentEnrollment': currentEnrollment?.toJson(),
+        'pendingPolicies': pendingPolicies.map((policy) => policy.toJson()).toList(),
       };
 
   UserInfo withPrivacy(PrivacySettings privacy) => UserInfo(
@@ -106,5 +115,6 @@ class UserInfo {
         privacy: privacy,
         isStudent: isStudent,
         currentEnrollment: currentEnrollment,
+        pendingPolicies: pendingPolicies,
       );
 }

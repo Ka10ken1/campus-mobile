@@ -22,6 +22,7 @@ import '../features/groups/screens/create_group_screen.dart';
 import '../features/groups/screens/group_info_screen.dart';
 import 'home_shell.dart';
 import '../features/onboarding/screens/onboarding_screen.dart';
+import '../features/policies/screens/policies_screen.dart';
 import '../features/profile/screens/edit_profile_screen.dart';
 import '../features/profile/screens/leave_account_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
@@ -60,6 +61,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (user == null) return location == '/login' ? null : '/login';
 
+      if (user.pendingPolicies.isNotEmpty) return location == '/policies' ? null : '/policies';
+
       // isStudent only means a university email is verified; the app needs an active enrollment.
       if (user.currentEnrollment == null) return location == '/onboarding' ? null : '/onboarding';
 
@@ -70,6 +73,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/policies', builder: (_, _) => const PoliciesScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, navigationShell) => HomeShell(navigationShell: navigationShell),
