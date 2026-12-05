@@ -106,7 +106,7 @@ class CalendarRepository {
   Future<StudySession> respond(String id, RsvpStatus status) async {
     final response = await _client.dio.put<Map<String, dynamic>>(
       '/study-sessions/$id/rsvp',
-      data: {'status': status.apiValue},
+      data: {'status': status.id},
     );
 
     return StudySession.fromJson(response.data!);

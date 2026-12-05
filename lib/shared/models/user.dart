@@ -3,12 +3,13 @@ import 'enrollment.dart';
 
 /// Who may see a profile or send a message; the API's ProfileVisibility and MessagePermission share these values.
 enum Audience {
-  everyone('Everyone', 'Everyone'),
-  sameUniversity('SameUniversity', 'My university'),
-  nobody('Nobody', 'Nobody');
+  everyone(1, 'Everyone', 'Everyone'),
+  sameUniversity(2, 'SameUniversity', 'My university'),
+  nobody(3, 'Nobody', 'Nobody');
 
-  const Audience(this.apiValue, this.label);
+  const Audience(this.id, this.apiValue, this.label);
 
+  final int id;
   final String apiValue;
   final String label;
 
@@ -31,6 +32,8 @@ class PrivacySettings {
         'profileVisibility': profileVisibility.apiValue,
         'messagePermission': messagePermission.apiValue,
       };
+
+  Map<String, dynamic> toRequest() => {'profileVisibility': profileVisibility.id, 'messagePermission': messagePermission.id};
 }
 
 class UserInfo {

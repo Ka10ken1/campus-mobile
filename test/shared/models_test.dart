@@ -180,7 +180,7 @@ void main() {
       degreeLevel: DegreeLevel.phd,
     );
 
-    expect(filters.toQuery(), {'search': 'ana', 'fieldOfStudyId': 'f1', 'degreeLevel': 'PhD'});
+    expect(filters.toQuery(), {'search': 'ana', 'fieldOfStudyId': 'f1', 'degreeLevel': 3});
     expect(filters.activeCount, 2);
     expect(const DiscoverFilters().toQuery(), isEmpty);
   });

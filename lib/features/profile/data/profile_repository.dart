@@ -43,7 +43,7 @@ class ProfileRepository {
   }
 
   Future<PrivacySettings> updatePrivacy(PrivacySettings settings) async {
-    final response = await _client.dio.put<Map<String, dynamic>>('/users/me/privacy', data: settings.toJson());
+    final response = await _client.dio.put<Map<String, dynamic>>('/users/me/privacy', data: settings.toRequest());
 
     return PrivacySettings.fromJson(response.data!);
   }

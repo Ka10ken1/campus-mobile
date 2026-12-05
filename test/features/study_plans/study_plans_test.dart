@@ -27,7 +27,7 @@ void main() {
     expect(StudyPlan.fromJson(planJson(completedAt: '2026-11-18T10:00:00Z')).isActive, isFalse);
   });
 
-  test('A plan is sent to the API with day names, a plain date and a 24-hour reminder', () {
+  test('A plan is sent to the API with day numbers, a plain date and a 24-hour reminder', () {
     final json = const PlanInput(
       kind: StudyPlanKind.exam,
       title: 'Exam',
@@ -38,7 +38,7 @@ void main() {
       reminderTime: (7, 5),
     ).toJson();
 
-    expect(json['studyWeekdays'], ['Monday', 'Sunday']);
+    expect(json['studyWeekdays'], [1, 0]);
     expect(json['reminderTime'], '07:05');
     expect(formatApiDate(DateTime(2026, 3, 9)), '2026-03-09');
   });

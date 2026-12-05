@@ -1,10 +1,11 @@
 enum DegreeLevel {
-  bachelor('Bachelor', 'Bachelor'),
-  master('Master', 'Master'),
-  phd('PhD', 'PhD');
+  bachelor(1, 'Bachelor', 'Bachelor'),
+  master(2, 'Master', 'Master'),
+  phd(3, 'PhD', 'PhD');
 
-  const DegreeLevel(this.apiValue, this.label);
+  const DegreeLevel(this.id, this.apiValue, this.label);
 
+  final int id;
   final String apiValue;
   final String label;
 

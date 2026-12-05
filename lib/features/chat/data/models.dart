@@ -23,15 +23,16 @@ enum MessageStatus { sent, sending, failed }
 
 /// The reactions the API accepts, in the order they're offered.
 enum ReactionType {
-  like('Like'),
-  love('Love'),
-  laugh('Laugh'),
-  wow('Wow'),
-  sad('Sad'),
-  thanks('Thanks');
+  like(1, 'Like'),
+  love(2, 'Love'),
+  laugh(3, 'Laugh'),
+  wow(4, 'Wow'),
+  sad(5, 'Sad'),
+  thanks(6, 'Thanks');
 
-  const ReactionType(this.apiValue);
+  const ReactionType(this.id, this.apiValue);
 
+  final int id;
   final String apiValue;
 
   static ReactionType? tryParse(String? value) => values.where((x) => x.apiValue == value).firstOrNull;

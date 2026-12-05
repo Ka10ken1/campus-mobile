@@ -70,7 +70,7 @@ class ChatRepository {
   Future<ChatMessage> setReaction(String conversationId, String messageId, ReactionType reaction) async {
     final response = await _client.dio.put<Map<String, dynamic>>(
       '/conversations/$conversationId/messages/$messageId/reaction',
-      data: {'reaction': reaction.apiValue},
+      data: {'reaction': reaction.id},
     );
 
     return ChatMessage.fromJson(response.data!);
@@ -96,7 +96,7 @@ class ChatRepository {
 
   Future<void> unblock(String userId) => _client.dio.delete<void>('/users/$userId/block');
 
-  Future<void> report({String? userId, String? messageId, required String reason, String? details}) =>
+  Future<void> report({String? userId, String? messageId, required int reason, String? details}) =>
       _client.dio.post<void>(
         '/reports',
         data: {'userId': ?userId, 'messageId': ?messageId, 'reason': reason, 'details': ?details},

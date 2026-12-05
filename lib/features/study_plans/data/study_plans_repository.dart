@@ -7,7 +7,7 @@ class StudyPlansRepository {
   final ApiClient _client;
 
   Future<List<StudyPlan>> getPlans(StudyPlanStatus status) async {
-    final response = await _client.dio.get<List<dynamic>>('/study-plans', queryParameters: {'status': status.apiValue});
+    final response = await _client.dio.get<List<dynamic>>('/study-plans', queryParameters: {'status': status.id});
 
     return response.data!.map((x) => StudyPlan.fromJson(x as Map<String, dynamic>)).toList();
   }
@@ -132,7 +132,7 @@ class PlanInput {
   final (int, int)? reminderTime;
 
   Map<String, dynamic> toJson() => {
-    'kind': kind.apiValue,
+    'kind': kind.id,
     'title': title,
     'notes': notes,
     'examDate': examDate == null ? null : formatApiDate(examDate!),
@@ -157,7 +157,7 @@ class TopicInput {
   Map<String, dynamic> toJson() => {
     'title': title,
     'notes': notes,
-    'confidence': confidence?.apiValue,
+    'confidence': confidence?.id,
     'estimatedMinutes': estimatedMinutes,
   };
 }
@@ -171,7 +171,7 @@ class QuestionInput {
   final List<AnswerDraft> answers;
 
   Map<String, dynamic> toJson() => {
-    'type': type.apiValue,
+    'type': type.id,
     'title': title,
     'explanation': explanation,
     'answers': answers.map((x) => x.toJson()).toList(),

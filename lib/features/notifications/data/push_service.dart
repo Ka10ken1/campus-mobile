@@ -93,7 +93,7 @@ class PushService {
       data: {
         'token': token,
         'installationId': await _installationId(),
-        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'Ios' : 'Android',
+        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 2 : 1,
       },
     );
 

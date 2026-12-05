@@ -70,7 +70,7 @@ class DiscoverFilters {
         if (search.trim().isNotEmpty) 'search': search.trim(),
         'universityId': ?university?.id,
         'fieldOfStudyId': ?fieldOfStudy?.id,
-        'degreeLevel': ?degreeLevel?.apiValue,
+        'degreeLevel': ?degreeLevel?.id,
         'interest': ?interest,
       };
 }

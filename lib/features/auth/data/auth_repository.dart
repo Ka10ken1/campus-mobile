@@ -14,7 +14,7 @@ class AuthRepository {
   Future<void> loginWithGoogle(String idToken) async {
     final response = await _client.dio.post<Map<String, dynamic>>(
       '/auth/external',
-      data: {'provider': 'Google', 'idToken': idToken},
+      data: {'provider': 1, 'idToken': idToken},
       options: unauthenticated,
     );
 

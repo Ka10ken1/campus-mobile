@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../shared/widgets/feedback.dart';
 
-const _reasons = <(String, String)>[
-  ('Spam', 'Spam'),
-  ('Harassment', 'Harassment or bullying'),
-  ('InappropriateContent', 'Inappropriate content'),
-  ('Impersonation', 'Pretending to be someone else'),
-  ('Other', 'Something else'),
+const _reasons = <(int, String)>[
+  (1, 'Spam'),
+  (2, 'Harassment or bullying'),
+  (3, 'Inappropriate content'),
+  (4, 'Pretending to be someone else'),
+  (5, 'Something else'),
 ];
 
 /// Asks why the user is reporting, then sends the report with [submit].
@@ -16,7 +16,7 @@ const _reasons = <(String, String)>[
 Future<bool> showReportSheet(
   BuildContext context, {
   required String title,
-  required Future<void> Function(String reason, String? details) submit,
+  required Future<void> Function(int reason, String? details) submit,
 }) async {
   final sent = await showModalBottomSheet<bool>(
     context: context,
@@ -36,7 +36,7 @@ class _ReportSheet extends StatefulWidget {
   const _ReportSheet({required this.title, required this.submit});
 
   final String title;
-  final Future<void> Function(String reason, String? details) submit;
+  final Future<void> Function(int reason, String? details) submit;
 
   @override
   State<_ReportSheet> createState() => _ReportSheetState();
@@ -44,7 +44,7 @@ class _ReportSheet extends StatefulWidget {
 
 class _ReportSheetState extends State<_ReportSheet> {
   final _details = TextEditingController();
-  String? _reason;
+  int? _reason;
   var _sending = false;
   String? _error;
 
@@ -92,13 +92,13 @@ class _ReportSheetState extends State<_ReportSheet> {
             children: [
               Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              RadioGroup<String>(
+              RadioGroup<int>(
                 groupValue: _reason,
                 onChanged: (value) => setState(() => _reason = value),
                 child: Column(
                   children: [
                     for (final (value, label) in _reasons)
-                      RadioListTile<String>(
+                      RadioListTile<int>(
                         value: value,
                         title: Text(label),
                         contentPadding: EdgeInsets.zero,

@@ -1,9 +1,10 @@
 enum StudyPlanKind {
-  exam('Exam', 'Exam'),
-  selfPaced('SelfPaced', 'Self-paced');
+  exam(1, 'Exam', 'Exam'),
+  selfPaced(2, 'SelfPaced', 'Self-paced');
 
-  const StudyPlanKind(this.apiValue, this.label);
+  const StudyPlanKind(this.id, this.apiValue, this.label);
 
+  final int id;
   final String apiValue;
   final String label;
 
@@ -11,25 +12,27 @@ enum StudyPlanKind {
 }
 
 enum StudyPlanStatus {
-  all('All', 'All'),
-  active('Active', 'Active'),
-  completed('Completed', 'Completed'),
-  archived('Archived', 'Archived');
+  all(4, 'All', 'All'),
+  active(1, 'Active', 'Active'),
+  completed(2, 'Completed', 'Completed'),
+  archived(3, 'Archived', 'Archived');
 
-  const StudyPlanStatus(this.apiValue, this.label);
+  const StudyPlanStatus(this.id, this.apiValue, this.label);
 
+  final int id;
   final String apiValue;
   final String label;
 }
 
 enum TopicConfidence {
-  notStarted('NotStarted', 'Not started'),
-  shaky('Shaky', 'Shaky'),
-  okay('Okay', 'Okay'),
-  confident('Confident', 'Confident');
+  notStarted(1, 'NotStarted', 'Not started'),
+  shaky(2, 'Shaky', 'Shaky'),
+  okay(3, 'Okay', 'Okay'),
+  confident(4, 'Confident', 'Confident');
 
-  const TopicConfidence(this.apiValue, this.label);
+  const TopicConfidence(this.id, this.apiValue, this.label);
 
+  final int id;
   final String apiValue;
   final String label;
 
@@ -37,14 +40,15 @@ enum TopicConfidence {
 }
 
 enum QuestionType {
-  singleChoice('SingleChoice', 'One answer'),
-  multipleChoice('MultipleChoice', 'Several answers'),
-  text('Text', 'Written'),
-  file('File', 'File'),
-  link('Link', 'Link');
+  singleChoice(1, 'SingleChoice', 'One answer'),
+  multipleChoice(2, 'MultipleChoice', 'Several answers'),
+  text(3, 'Text', 'Written'),
+  file(4, 'File', 'File'),
+  link(5, 'Link', 'Link');
 
-  const QuestionType(this.apiValue, this.label);
+  const QuestionType(this.id, this.apiValue, this.label);
 
+  final int id;
   final String apiValue;
   final String label;
 
@@ -71,7 +75,7 @@ const _weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 /// Converts the API's day names to [DateTime.weekday] numbers (Monday = 1).
 int weekdayFromApi(String name) => _weekdayNames.indexOf(name) + 1;
 
-String weekdayToApi(int weekday) => _weekdayNames[weekday - 1];
+int weekdayToApi(int weekday) => weekday % DateTime.daysPerWeek;
 
 /// A calendar date without a time, as the API sends it (yyyy-MM-dd).
 DateTime parseDate(String value) {

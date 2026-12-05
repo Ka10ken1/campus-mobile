@@ -6,14 +6,14 @@ class ConnectionsRepository {
 
   final ApiClient _client;
 
-  Future<List<ConnectionRequest>> getIncomingRequests() => _getRequests('Incoming');
+  Future<List<ConnectionRequest>> getIncomingRequests() => _getRequests(1);
 
-  Future<List<ConnectionRequest>> getSentRequests() => _getRequests('Outgoing');
+  Future<List<ConnectionRequest>> getSentRequests() => _getRequests(2);
 
-  Future<List<ConnectionRequest>> _getRequests(String direction) async {
+  Future<List<ConnectionRequest>> _getRequests(int direction) async {
     final response = await _client.dio.get<List<dynamic>>(
       '/connection-requests',
-      queryParameters: {'direction': direction, 'status': 'Pending'},
+      queryParameters: {'direction': direction, 'status': 1},
     );
 
     return response.data!.map((e) => ConnectionRequest.fromJson(e as Map<String, dynamic>)).toList();

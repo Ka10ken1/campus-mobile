@@ -44,7 +44,7 @@ class OnboardingRepository {
     final response = await _client.dio.post<Map<String, dynamic>>('/enrollments', data: {
       'universityEmailId': universityEmailId,
       'fieldOfStudyId': fieldOfStudyId,
-      'degreeLevel': degreeLevel.apiValue,
+      'degreeLevel': degreeLevel.id,
       'startYear': startYear,
       'expectedGraduationYear': expectedGraduationYear,
     });

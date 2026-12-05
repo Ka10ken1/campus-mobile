@@ -1,16 +1,17 @@
 import '../../../core/utils/date_format.dart';
 
 enum RsvpStatus {
-  going('Going', 'Going'),
-  maybe('Maybe', 'Maybe'),
-  declined('Declined', "Can't go"),
-  invited('Invited', 'Invited');
+  going(1, 'Going', 'Going'),
+  maybe(2, 'Maybe', 'Maybe'),
+  declined(3, 'Declined', "Can't go"),
+  invited(4, 'Invited', 'Invited');
 
-  const RsvpStatus(this.apiValue, this.label);
+  const RsvpStatus(this.id, this.apiValue, this.label);
 
   /// What a person can answer; being invited is only ever set by someone else.
   static const answers = [going, maybe, declined];
 
+  final int id;
   final String apiValue;
   final String label;
 
